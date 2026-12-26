@@ -1,0 +1,30 @@
+# Docusaurus static site on cPanel (Apache or LiteSpeed). release.sh copies this to build/.htaccess.
+# Serve the docs from their own document root (a subdomain such as docs.example.com): the
+# .htaccess of an application in public_html may take over every path under it, docs/ included.
+
+Options -Indexes
+DirectoryIndex index.html
+DirectorySlash On
+
+ErrorDocument 404 __BASE_URL__404.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # HTTPS only (remove if the host already forces it).
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+<IfModule mod_headers.c>
+  # Pages, the search index and files copied from static/ keep their name when they change: ask each time.
+  Header set Cache-Control "no-cache"
+  # Only file names under assets/ carry a content hash: cache those for a year.
+  SetEnvIf Request_URI "^__BASE_URL__assets/" DOCS_HASHED
+  Header set Cache-Control "public, max-age=31536000, immutable" env=DOCS_HASHED
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json image/svg+xml
+</IfModule>
