@@ -1,6 +1,6 @@
 ---
 name: release-version-style-guide
-description: House style for version numbers, tags and releases in any language or stack - which scheme fits the project, how to choose the next number, where the version is written, how to tag, cut a release, ship a patch or hotfix to an old version, use pre-releases, and withdraw a bad one. Use it whenever a version is chosen, bumped, tagged, released, patched or withdrawn ("what version should this be", "bump the version", "tag it", "cut a release", "is this breaking", "are we ready for 1.0", "hotfix production", "which version is live", app build numbers), and when setting up versioning for a project, even if the user only says "ship it". Not for writing the changelog text, which is changelog-style-guide.
+description: House style for version numbers, tags and releases in any language or stack - planning one and checking it is ready, which scheme fits the project, how to choose the next number, where the version is written, how to tag, cut a release, ship a patch or hotfix to an old version, use pre-releases, and withdraw a bad one. Use it whenever a release is planned or its scope changes, or a version is chosen, bumped, tagged, released, patched or withdrawn ("what version should this be", "bump the version", "tag it", "cut a release", "is this breaking", "are we ready for 1.0", "what's left for the launch", "can we squeeze X in", "hotfix production", "which version is live", app build numbers), and when setting up versioning for a project, even if the user only says "ship it". Not for writing the changelog text, which is changelog-style-guide.
 ---
 
 # Release and version style
@@ -80,16 +80,20 @@ show the user the change in question and let them decide.
 
 ## Releasing
 
+To plan a release, change its scope or say what is left, read `references/planning.md`. To ship what is already merged, start
+here; no plan is needed.
+
 Default: **tag on `main`**. Use **release branches** only when an old version must get fixes while `main` moves on:
 `references/release-branches.md`.
 
-1. **Scope is closed** and the changelog entry is complete (`changelog-style-guide` if installed).
+1. **It is ready:** the checklist in `references/planning.md`, and a complete changelog entry (`changelog-style-guide`
+   if installed).
 2. **Choose the number** as above; get the user's yes.
 3. **Prepare it in a request:** the version in its one place, and `Unreleased` renamed in the changelog. Merge it.
 4. **Check,** on an up-to-date `main`:
    `bash <skill-dir>/scripts/release_check.sh 1.5.0 --in <version file>` (read-only: number, tags, tree, changelog).
    Then the project's tests.
-5. **Tag** the merged commit and push only the tag: `git push origin v1.5.0`.
+5. **Tag** the merged commit and push only the tag: `git push origin v1.5.0`. Hooks that protect `main` allow this.
 6. **Build from the tag, deploy, and ask the running system for its version.** Not done until it answers `1.5.0`.
 7. **Release notes** go where the users look.
 

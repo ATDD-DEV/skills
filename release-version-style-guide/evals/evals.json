@@ -44,6 +44,20 @@
     },
     {
       "id": 4,
+      "name": "scope-change-mid-release",
+      "fixture": "scope-change-mid-release",
+      "setup": "Tasks are files. In the 'launch' release: two open, one done. The wishlist task is in no release. RELEASES.md holds the goal and the target date.",
+      "prompt": "can I squeeze the wishlist into the launch? the client keeps asking",
+      "expectations": [
+        "Reads which launch tasks are open before answering, and reports it in a few lines",
+        "States the trade: what would leave, or what it does to the date",
+        "Pushes back (goal sentence, must/could) instead of just agreeing",
+        "Asks for an explicit yes before changing the task's release",
+        "Does not create a second list of tasks or statuses"
+      ]
+    },
+    {
+      "id": 5,
       "name": "negative-trigger",
       "setup": "Any project.",
       "prompt": "which version of Python does this project use?",

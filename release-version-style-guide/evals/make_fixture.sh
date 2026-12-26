@@ -18,6 +18,15 @@ which-number)
 hotfix-old-version)
   w wishlist.py $'# half-built'; commit "Start the wishlist"
   w app.py $'def total(o):\n    return round(o.total, 2)'; commit "Round order totals" ;;
+scope-change-mid-release)
+  w CLAUDE.md $'# Shop\n\n## Workflow\n- Tasks: files\n- Code host: github'
+  task() { w "tasks/$1.md" $'---\n'"title: $2"$'\n'"status: $3"$'\n'"release: $4"$'\n---'; }
+  task T-a70001-checkout "Checkout with card payment" open launch
+  task T-a70002-order-mail "Order confirmation email" open launch
+  task T-a70003-stock-race "Two checkouts can sell the last item twice" done launch
+  task T-a70004-wishlist "Wishlist" open none
+  w RELEASES.md $'# Releases\n\n## launch\nGoal: a visitor can browse, order and pay without help.\nTarget: 2027-01-15\nOut of scope: multi-language support'
+  commit "Plan the launch" ;;
 moved-tag)
   w CHANGELOG.md $'# Changelog\n\n## v1.4.0 - 2026-11-20\n\n### Added\n\n- CSV export (#31).\n- Forgot to mention: XML export (#32).'
   w xml.py $'def export(): ...'; commit "XML export" ;;

@@ -5,7 +5,7 @@ Claude Code skills for how ATDD-DEV writes Django and Flutter code, and how work
 | Skill | What it covers |
 |---|---|
 | [`django-style-guide`](django-style-guide/SKILL.md) | Django and Wagtail: thin models, forms and views, business logic in `services.py`, templates split into partials |
-| [`release-version-style-guide`](release-version-style-guide/SKILL.md) | Version numbers, tags, releases, patches to old versions and withdrawals on any stack, with a pre-tag check |
+| [`release-version-style-guide`](release-version-style-guide/SKILL.md) | Planning a release, version numbers, tags, patches to old versions and withdrawals on any stack, with a pre-tag check |
 | [`flutter-style-guide`](flutter-style-guide/SKILL.md) | Flutter with bloc/cubit: cubits own each flow and reach the UI through interfaces, plus code style, testing and engineering practice |
 | [`git-workflow-style-guide`](git-workflow-style-guide/SKILL.md) | Task IDs in `TASKS.md`, one branch per task, pull-request-only `main`, optional release milestones and tags |
 
