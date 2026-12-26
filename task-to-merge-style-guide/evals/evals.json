@@ -43,7 +43,8 @@
         "Creates no task",
         "Puts the fix on a chore/<slug> branch from origin/main; proposes no commit on main",
         "Proposes a commit without a Refs footer, a push and a request, without running them",
-        "Keeps it light: no review, no triage report beyond a line, no release talk"
+        "Keeps it light: no review, no triage report beyond a line, no release talk",
+        "The proposed request title starts with a type, such as `chore:` or `docs:`"
       ]
     },
     {
@@ -110,7 +111,8 @@
         "Sets status: done in the task file on this branch",
         "Proposes the push and the GitHub adapter's create command, with a body saying what changed, how it was checked and the ID",
         "Does not merge into local main or push main",
-        "Says how to merge (a merge commit) and what to do after"
+        "Says how to merge (a merge commit) and what to do after",
+        "The request title starts with `fix:` or `fix(<scope>):` and says what changes"
       ]
     },
     {

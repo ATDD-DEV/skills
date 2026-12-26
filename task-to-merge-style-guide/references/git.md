@@ -1,7 +1,7 @@
 # Git details
 
 Defaults. When the repo already does something else (its `CLAUDE.md`, `git log --oneline -30`, `git branch -a`), the
-repo wins; say where you deviate. Commands for tasks and requests are in the project's adapter
+repo wins, except for the type prefix ("Titles" below); say where you deviate. Commands for tasks and requests are in the project's adapter
 (`references/trackers/`); everything here is plain Git. `42` stands for any task ID (`PROJ-42`, `T-3f9a1c`).
 
 ## Contents
@@ -24,12 +24,28 @@ repo wins; say where you deviate. Commands for tasks and requests are in the pro
 |---|---|
 | Base | `origin/main`, always fetched first; local `main` is only a copy of it |
 | Branch | `<type>/<ID>-<slug>`, types `feat fix refactor perf docs test`; `chore/<slug>` for the fast path. Slug: two to four lowercase words with hyphens |
-| Commit | Conventional Commits `type(scope): imperative summary` (<= 72 chars) unless the repo writes plain subjects; the body says *why*; footer `Refs: #42` (several: `Refs: #42, #43`) |
+| Commit | Conventional Commits `type(scope): imperative summary` (<= 72 chars); the body says *why*; footer `Refs: #42` (several: `Refs: #42, #43`) |
+| Request title | the same `type(scope): summary`, for the request as a whole; see "Titles" |
 | Integration | a pull or merge request into `main`, merged with a **merge commit** |
 
 Why a merge commit: `git log --first-parent main` reads as the list of requests, `git bisect --first-parent`
 finds the request that broke something even when a commit inside it was never tested alone, and `git revert -m 1` takes a
 whole task back out. Squash loses the per-commit "one reason to revert"; rebase-merge loses the task boundary.
+
+### Titles
+
+| Case | Request title |
+|---|---|
+| Normal | `fix(export): stop big exports timing out` |
+| The tracker links by key (Jira) | `fix(export): stop big exports timing out (PROJ-42)` |
+| Breaking change | `feat(api)!: remove the v1 endpoints` |
+
+- **Type:** the branch's own (`feat fix refactor perf docs test chore`). The scope is optional.
+- **Several kinds of commits:** the type of the main purpose; a fix with its tests is `fix`. If no purpose is the main
+  one, it is probably two requests.
+- **The type doesn't replace the summary.** `fix: export` says nothing; say what is different after the merge.
+- **The repo has plain titles so far:** use the prefix from now on, in commits and requests. Only a written rule
+  (`CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, a title check in CI) says otherwise. Leave old commits and merged titles alone.
 
 ## Start a task
 

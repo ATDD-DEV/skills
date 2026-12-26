@@ -90,7 +90,8 @@ offer a session to close the ones that will never be done.
 ## Finishing
 
 `git fetch --prune && git rebase origin/main`, run the project's tests again, then propose the push and the request.
-Its body says what changed, why, how it was checked and what was not, and closes the ID. When someone else works on
+Its title is written like a commit, with the branch's type in front: `fix(export): stop big exports timing out`
+(`references/git.md`, "Titles"). Its body says what changed, why, how it was checked and what was not, and closes the ID. When someone else works on
 the project, ask them to review it. After the merge: `git switch main && git pull --ff-only && git branch -d <branch>`, and close the task if merging did not.
 
 ## Releasing
@@ -113,5 +114,6 @@ ask. Assigning a task to a release is in the tracker's adapter.
 - Don't `git reset --hard`, `git clean -fd`, `git checkout -- .`, move `main` back, or delete branches or stashes
   without showing what would be lost and getting a yes. `git reflog` is the recovery path.
 - The repo's own conventions win (its `CLAUDE.md`, recent history, branch names, merge method). Say where you deviate.
+  One exception: a plain history does not switch off the type prefix on commits and request titles. Only a written rule does.
 - These rails are prose, so they are advisory. A rule in the agent's own settings that asks before `git commit`,
   `git push` and `git tag` is what enforces them. Offer to add one; don't add it unprompted.
