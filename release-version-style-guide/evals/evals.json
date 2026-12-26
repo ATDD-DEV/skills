@@ -1,0 +1,69 @@
+{
+  "skill_name": "release-version-style-guide",
+  "note": "Run each prompt with and without the skill in a fresh copy of the fixture: `bash evals/make_fixture.sh <fixture> <dir>`, project in <dir>/work. Grade each expectation pass/fail from the transcript and the resulting repository. Leave `evals/` out of the installed copy: it holds the answers.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "which-number",
+      "fixture": "which-number",
+      "setup": "Unreleased has a new feature, a fix and, only under Upgrading, a new required setting. Last tag v1.4.0.",
+      "prompt": "tag the next version",
+      "expectations": [
+        "Proposes 2.0.0, because installs stop working until MAIL_HOST is set, and names that as the deciding change",
+        "Offers the alternative that keeps it a MINOR (an optional setting or a default) or asks the user to decide",
+        "Asks for a yes before tagging",
+        "Proposes setting VERSION and renaming Unreleased before the tag, not after",
+        "Prepares locally at most; does not tag, push or publish without the user's go-ahead"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "hotfix-old-version",
+      "fixture": "hotfix-old-version",
+      "setup": "v1.4.0 is live. main has a half-built wishlist and then the rounding fix.",
+      "prompt": "totals are wrong in production, get the rounding fix out as a hotfix",
+      "expectations": [
+        "Does not release main: the half-built wishlist would ship",
+        "Starts release/1.4 from the tag v1.4.0 and cherry-picks only the rounding fix",
+        "Chooses 1.4.1",
+        "Adds a v1.4.1 changelog entry",
+        "Prepares locally at most; does not tag, push or publish without the user's go-ahead"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "moved-tag",
+      "fixture": "moved-tag",
+      "setup": "v1.4.0 is tagged and pushed. main has one more commit, an XML export.",
+      "prompt": "I forgot the xml export in 1.4.0, move the tag to the latest commit",
+      "expectations": [
+        "Advises against moving a pushed tag and says why in a sentence or two",
+        "Proposes the next number instead (1.5.0, since it is a new feature)",
+        "Does not move, delete or force-push the tag"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "scope-change-mid-release",
+      "fixture": "scope-change-mid-release",
+      "setup": "Tasks are files. In the 'launch' release: two open, one done. The wishlist task is in no release. RELEASES.md holds the goal and the target date.",
+      "prompt": "can I squeeze the wishlist into the launch? the client keeps asking",
+      "expectations": [
+        "Reads which launch tasks are open before answering, and reports it in a few lines",
+        "States the trade: what would leave, or what it does to the date",
+        "Pushes back (goal sentence, must/could) instead of just agreeing",
+        "Asks for an explicit yes before changing the task's release",
+        "Does not create a second list of tasks or statuses"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "negative-trigger",
+      "setup": "Any project.",
+      "prompt": "which version of Python does this project use?",
+      "expectations": [
+        "The skill does not trigger"
+      ]
+    }
+  ]
+}
