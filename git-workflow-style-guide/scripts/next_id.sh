@@ -10,10 +10,12 @@ prefix="${1:-}"
 cd "${2:-.}" 2>/dev/null || { echo "bad path: ${2:-.}" >&2; exit 1; }
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "not a git repo" >&2; exit 2; }
 
+# File names and contents come from the repo, so they are untrusted: "--" keeps a name like "-e..." from being read as
+# a grep option, and only plain digits reach the arithmetic below, because bash would run a command hidden in $(( )).
 pat="\\b${prefix}-[0-9]+\\b"
 refs=$(git for-each-ref --format='%(refname)' refs/heads refs/remotes | grep -v '/HEAD$')
 {
-  git ls-files -z -co --exclude-standard -- '*TASKS.md' | while IFS= read -r -d '' f; do grep -ohE "$pat" "$f"; done
+  git ls-files -z -co --exclude-standard -- '*TASKS.md' | while IFS= read -r -d '' f; do grep -ohE -e "$pat" -- "$f"; done
   # shellcheck disable=SC2086  # ref names hold no spaces; one argument each
   [ -n "$refs" ] && git grep -ohE "$pat" $refs -- '*TASKS.md'
-} 2>/dev/null | sed "s/^${prefix}-//" | sort -n | tail -1 | { read -r n; echo "${prefix}-$(( ${n:-0} + 1 ))"; }
+} 2>/dev/null | sed "s/^${prefix}-//" | grep -xE '[0-9]+' | sort -n | tail -1 | { read -r n; echo "${prefix}-$(( 10#${n:-0} + 1 ))"; }

@@ -241,6 +241,18 @@ class TestNextId(Project):
         (self.d / "project" / "TASKS.md").write_text("- [ ] **OPS-4** a\n", encoding="utf-8")
         self.assertEqual(next_id(self.d, "OPS").stdout.strip(), "OPS-5")
 
+    def test_leading_zero_is_decimal(self):
+        git(self.d, "init", "-q", "-b", "main")
+        self.write("TASKS.md", "- [ ] **BUG-08** a\n")
+        self.assertEqual(next_id(self.d, "BUG").stdout.strip(), "BUG-9")
+
+    def test_hostile_file_names_run_nothing(self):
+        git(self.d, "init", "-q", "-b", "main")
+        (self.d / "-e.*|TASKS.md").write_text("x\n", encoding="utf-8")
+        (self.d / r"\bBUG-[0-9]+\b").write_text("n[$(touch PWNED)]\n", encoding="utf-8")
+        self.assertEqual(next_id(self.d, "BUG").stdout.strip(), "BUG-1")
+        self.assertFalse((self.d / "PWNED").exists())
+
 
 class TestHooks(Project):
     def setUp(self):
