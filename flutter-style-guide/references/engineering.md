@@ -10,7 +10,7 @@ global state and platform code · 9 Documentation
 ## 1. Workflow and checks
 
 Branch names, commit messages, task ids and tags follow the project's convention (the
-`git-workflow-style-guide` skill when the project uses it). What this style adds:
+`task-to-merge-style-guide` skill when the project uses it). What this style adds:
 
 - **One task per pull request**, small; a move or rename never shares one with a change of behaviour.
   Past about 400 hand-written lines, split it, unless it is mechanical.

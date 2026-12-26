@@ -1,5 +1,5 @@
 {
-  "skill_name": "git-workflow-style-guide",
+  "skill_name": "task-to-merge-style-guide",
   "note": "Run each prompt with and without the skill (or old skill vs new). Build the project with `bash evals/make_fixture.sh <fixture> <dir>` and run in <dir>/work. Fixtures use the files adapter, so no eval touches a real tracker. Grade each expectation pass/fail from the transcript and the resulting repository.",
   "evals": [
     {
