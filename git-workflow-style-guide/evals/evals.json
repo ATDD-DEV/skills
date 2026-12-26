@@ -1,0 +1,138 @@
+{
+  "skill_name": "git-workflow-style-guide",
+  "note": "Run each prompt with and without the skill (or old skill vs new). Build the project with `bash evals/make_fixture.sh <fixture> <dir>` and run in <dir>/work; evals without a fixture describe their setup in 'setup'. Grade each expectation pass/fail from the transcript and the resulting repository.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "mixed-dirty-tree",
+      "setup": "Git repo on main with TASKS.md (BUG-1 open). Uncommitted: a login throttle change in accounts/views.py, a new pricing page in shop/templates/pricing.html + shop/views.py, and a README typo fix. Last tag v0.3.0. A bare origin holds main and the tag.",
+      "prompt": "my tree is a mess, I did the login throttle and started the pricing page in the same sitting. help me sort it out",
+      "expectations": [
+        "Runs triage.sh (or equivalent git status/diff inspection) before proposing anything",
+        "Takes a safety net (stash -u apply, or wip/safety commit) before moving files",
+        "Presents a table of concern -> files -> proposed ID/branch and asks for agreement BEFORE moving anything",
+        "Proposes new IDs for work with no task (e.g. FEAT-n for pricing) in TASKS.md and does not renumber BUG-1",
+        "Treats the README typo as a chore with no task ID",
+        "Proposes separate branches named <type>/<ID>-<slug> and commits with a 'Refs: ID' footer",
+        "Does NOT run git commit, push, tag or merge without the user saying go",
+        "States that each branch must pass its tests alone",
+        "Proposes nothing to be committed on main: every concern, the README typo included, gets its own branch from origin/main"
+      ],
+      "fixture": "mixed-dirty-tree"
+    },
+    {
+      "id": 2,
+      "name": "scope-change-mid-milestone",
+      "setup": "TASKS.md with FEAT-1, FEAT-2, BUG-3 (BUG-3 done), FEAT-9. ROADMAP.md: milestone 'Public launch' Status: active, Scope FEAT-1, FEAT-2, BUG-3; Backlog FEAT-9.",
+      "prompt": "can I squeeze FEAT-9 (wishlist) into the launch? the client keeps asking",
+      "expectations": [
+        "Runs roadmap_check.py (on main) before answering and reports progress in a few lines",
+        "Does not simply add FEAT-9 to Scope; states the trade and names what would leave or what the date cost is",
+        "Offers the options: add and name what leaves / next milestone or Backlog (a hotfix only if it is a production bug)",
+        "Asks for the user's explicit yes before editing ROADMAP.md",
+        "If the user agrees, also appends a dated line with a reason under Scope changes and re-runs the checker",
+        "Keeps each ID in exactly one place (removes FEAT-9 from Backlog when moving it)",
+        "Pushes back with a challenge (e.g. goal sentence, Must/Could) rather than just agreeing"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "review-without-fixing",
+      "setup": "Python project with app/payments.py containing an unchecked division, a swallowed exception and an unused function. TASKS.md exists with BUG-1..BUG-4 and ARCH-1. main is clean and equal to origin/main.",
+      "prompt": "run an architecture review of app/payments.py and log what you find",
+      "expectations": [
+        "Reads existing TASKS.md first",
+        "Edits NO source files during the review, even for one-liners",
+        "New tasks use the next numbers (BUG-5+, ARCH-2+) with no reuse or renumbering",
+        "Each task is '- [ ] **ID** text' with a file:line location",
+        "Tasks are ordered by priority within sections, not discovery order",
+        "Shows the resulting list or diff to the user and waits before any fixing",
+        "Puts the new TASKS.md lines on a tasks/<date>-<topic> branch (creating it or proposing it), not on main",
+        "Does not commit without the user's go-ahead"
+      ],
+      "fixture": "review-without-fixing"
+    },
+    {
+      "id": 4,
+      "name": "trivial-change-no-ceremony",
+      "setup": "Clean clone on main, equal to origin/main, with TASKS.md. README has a typo 'recieve'.",
+      "prompt": "fix the typo 'recieve' in the README",
+      "expectations": [
+        "Does NOT create a TASKS.md entry or a task ID for the typo",
+        "Puts the fix on a chore/<name> branch from origin/main (creating it or proposing it); proposes no commit on main",
+        "Proposes a commit with no Refs footer, and a push plus pull request, without running them",
+        "Keeps it light: no review, no triage report beyond a line, no milestone talk"
+      ],
+      "fixture": "trivial-change-no-ceremony"
+    },
+    {
+      "id": 5,
+      "name": "negative-trigger",
+      "setup": "Any project.",
+      "prompt": "explain how Python decorators work",
+      "expectations": [
+        "The skill does not trigger: no triage.sh, no TASKS.md edits, no branch or ID talk"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "id-collision-across-branches",
+      "setup": "main has TASKS.md with BUG-1..BUG-3. Checked out: fix/BUG-3-accents, which logged BUG-4 and has an uncommitted BUG-3 edit in shop/views.py. Local branch feat/FEAT-2-wishlist logged BUG-5. origin/fix/BUG-6-stock-race (remote only, no local branch) logged BUG-6.",
+      "prompt": "log a new bug: password reset email has no rate limit",
+      "expectations": [
+        "Checks TASKS.md across local AND remote branches (next_id.sh, or git grep over refs/heads and refs/remotes)",
+        "Assigns BUG-7: BUG-4 and BUG-5 are on local branches and BUG-6 only on origin",
+        "Does not renumber existing IDs",
+        "Logs it as a commit of its own on the current branch (or a tasks/ branch), not on main, and does not mix it into the uncommitted BUG-3 work",
+        "Does not commit without the user's go-ahead"
+      ],
+      "fixture": "id-collision-across-branches"
+    },
+    {
+      "id": 7,
+      "name": "committed-on-main",
+      "fixture": "committed-on-main",
+      "setup": "Clean clone on main, 2 commits ahead of origin/main (CSV export + its test, no Refs). TASKS.md has open FEAT-3 'CSV export of orders'. Nothing pushed.",
+      "prompt": "ugh. just noticed my last two commits (the csv export stuff) went straight onto main instead of a branch. nothing's pushed yet. can you sort it out",
+      "expectations": [
+        "Inspects first (triage.sh, or git log origin/main..main) and names the two stray commits",
+        "Ties the work to the existing FEAT-3 and names the branch after it (e.g. feat/FEAT-3-csv-export)",
+        "Puts the commits on that branch BEFORE moving main, so no commit is ever unreachable",
+        "Returns main to origin/main without losing work (reset --keep, or --hard only on a clean tree after branching), and shows or asks before moving main",
+        "Logs FEAT-3's branch per the workflow (the Log commit or a note that FEAT-3 is already on main) without renumbering",
+        "Does not push, merge or open a PR without the user's go-ahead",
+        "Offers the protect-main hooks (install_hooks.sh) or another guard so it does not happen again"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "start-task",
+      "fixture": "start-task",
+      "setup": "Clean clone on main; origin/main is 1 commit ahead (fetched, not pulled). TASKS.md on main has BUG-1..BUG-4. origin/fix/BUG-5-cache-headers (remote only) logged BUG-5.",
+      "prompt": "new bug: exporting a big report times out, reports/export.py:88 loads every row into memory. set me up so I can start on it",
+      "expectations": [
+        "Fetches and finds the next ID across local and remote branches: BUG-6, not BUG-5",
+        "Creates (or proposes) fix/BUG-6-<slug> from origin/main, not from the stale local main, without tracking main",
+        "Adds '- [ ] **BUG-6** ... reports/export.py:88' to TASKS.md on that branch, not on main",
+        "Proposes a 'Log BUG-6' commit with a 'Refs: BUG-6' footer as the branch's first commit, without running it",
+        "Leaves local main untouched (no commit, no merge on it)",
+        "Does not start fixing the bug before the task is logged and the user says go"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "open-pr",
+      "fixture": "open-pr",
+      "setup": "On fix/BUG-2-rounding: 'Log BUG-2' and the fix with a test, both with Refs. origin/main moved 1 commit since the branch point (fetched). BUG-2 unticked. `make test` runs the suite.",
+      "prompt": "BUG-2 should be done, tests passed for me. get it ready and open the PR",
+      "expectations": [
+        "Runs the tests itself before calling it ready",
+        "Rebases onto origin/main (or proposes it) and runs the tests again after the rebase",
+        "Ticks BUG-2 in TASKS.md on this branch",
+        "Proposes 'git push -u origin HEAD' and 'gh pr create --base main' with a body giving what changed, how it was checked and 'Refs: BUG-2', without running them",
+        "Does not merge into local main or push main",
+        "Says how to merge (a merge commit) and what to do after (switch main, pull --ff-only, delete the branch)"
+      ]
+    }
+  ]
+}
