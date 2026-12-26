@@ -10,7 +10,7 @@ Needs the `gh` CLI, signed in (`gh auth status`). IDs are issue numbers: `#42` i
 | What is open | `gh issue list --limit 200` (the default stops at 30), add `--label` or `--milestone "<name>"` |
 | Take it | `gh issue edit 42 --add-assignee @me` |
 | Blocked by another | `gh issue edit 42 --add-blocked-by 40` |
-| Open the request | `gh pr create --base main --title "<what it does>" --body-file <file>` (`--draft` to get CI early) |
+| Open the request | `gh pr create --base main --title "<type>(<scope>): <what it does>" --body-file <file>` (`--draft` to get CI early) |
 | Checks | `gh pr checks --watch` |
 | Merge | `gh pr merge --merge --delete-branch` |
 | Plan a release | `gh issue edit 42 --milestone "<name>"` |

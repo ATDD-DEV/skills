@@ -10,7 +10,7 @@ project's issue numbers: `#42` in text, `42` in branch names. Merge requests hav
 | Read | `glab issue view 42 --comments` |
 | What is open | `glab issue list --per-page 100` (the default stops at 30), add `--label` or `--milestone "<name>"` |
 | Take it | `glab issue update 42 --assignee <username>` |
-| Open the request | `glab mr create --target-branch main --title "<what it does>" --description-file <file> --remove-source-branch --yes` (`--draft` to get CI early) |
+| Open the request | `glab mr create --target-branch main --title "<type>(<scope>): <what it does>" --description-file <file> --remove-source-branch --yes` (`--draft` to get CI early) |
 | Checks | `glab ci status --wait` |
 | Merge | `glab mr merge <number>` (it sets auto-merge unless `--auto-merge=false`) |
 | Plan a release | `glab milestone create --title "<name>"`, then `glab issue update 42 --milestone "<name>"` |

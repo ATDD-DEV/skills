@@ -37,7 +37,7 @@ Both CLIs are documented for Jira Cloud. For a self-hosted Jira (Data Center), a
 This needs the code host connected to Jira, which an administrator does once. Then the key is the link:
 
 - **Branch:** `fix/PROJ-42-export-timeout`. **Commit:** `Refs: PROJ-42`.
-- **Request:** put the key in the title: `Stop big exports timing out (PROJ-42)`.
+- **Request:** put the key at the end of the title: `fix(export): stop big exports timing out (PROJ-42)`.
 
 ## Closing
 
