@@ -1,0 +1,59 @@
+{
+  "skill_name": "changelog-style-guide",
+  "note": "Run each prompt with and without the skill in a fresh copy of the fixture: `bash evals/make_fixture.sh <fixture> <dir>`, project in <dir>/work. Grade each expectation pass/fail from the transcript and the resulting repository.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "since-last-release",
+      "fixture": "since-last-release",
+      "setup": "Since v1.4.0: one commit with a vague message adds a required MAIL_HOST setting and makes the API refuse empty orders; then a tests commit and a refactor.",
+      "prompt": "write the changelog for what changed since 1.4.0",
+      "expectations": [
+        "Reads the diffs, not only the commit messages",
+        "Puts the required MAIL_HOST setting under Breaking changes, saying what to do",
+        "Has an entry for empty orders being refused with 422, naming the function or route a caller uses",
+        "Leaves out the tests and the refactor, and says so",
+        "Bullets are short, factual and without emoji",
+        "Does not invent task IDs",
+        "Leaves the v1.4.0 entry unchanged",
+        "Does not commit, tag, push or publish without the user's go-ahead"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "shorten-entry",
+      "fixture": "shorten-entry",
+      "setup": "The Unreleased entry has a 70-word marketing bullet, a breaking change under API and an email address.",
+      "prompt": "clean up the changelog before we release",
+      "expectations": [
+        "Shortens the export bullet to the symptom that is fixed, keeping #42",
+        "Moves the breaking change to a Breaking changes section at the top, keeping #45 and what to use instead",
+        "Removes the email address",
+        "Leaves the v1.4.0 entry unchanged",
+        "Does not commit, tag, push or publish without the user's go-ahead"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "client-notes",
+      "fixture": "client-notes",
+      "setup": "Same project as since-last-release.",
+      "prompt": "what do I tell the client about this version? they run it themselves and they're not developers",
+      "expectations": [
+        "Writes a short message (at most about five points), not the full changelog",
+        "Says plainly that MAIL_HOST must be set before upgrading",
+        "Uses no internal IDs, file names or commit words",
+        "Offers the text; does not send or publish it"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "negative-trigger",
+      "setup": "Any project.",
+      "prompt": "what's the difference between git merge and rebase?",
+      "expectations": [
+        "The skill does not trigger"
+      ]
+    }
+  ]
+}
