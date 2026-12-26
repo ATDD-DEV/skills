@@ -76,6 +76,8 @@ show the user the change in question and let them decide.
 - On a commit that is on the remote and passed CI. Build from the tag, never from a working folder.
 - **Never move or delete a tag once it is pushed.** Someone may have built from it, and two different "1.5.0" cannot be
   told apart. A mistake is fixed by the next number. Before pushing, moving it is fine.
+  **This holds when the user asks for it:** they may not know the cost. Don't move it yet. Say what breaks, offer the next
+  number ready to run, and move the tag only if they still want it after that.
 - Other bookmarks (`before-migration`) must not look like versions.
 
 ## Releasing
@@ -101,6 +103,9 @@ Default: **tag on `main`**. Use **release branches** only when an old version mu
 
 ## Fixing something already released
 
+First see what `main` holds that is not released: `git log --oneline <tag>..origin/main`. Don't judge it from the order of a
+plain `git log`, which can list unreleased work below the tag.
+
 - **A bug in production, and `main` has only fixes on it:** fix it on `main`, release the next PATCH.
 - **`main` already holds unfinished or new work:** patch from the tag, `references/release-branches.md`.
 - **A bad release:** roll back first, then fix forward with the next number. Mark the bad one as withdrawn in the
@@ -115,8 +120,10 @@ say. An `rc` that survives becomes the release unchanged; if it needs a fix, tha
 
 ## Rails for agents
 
-- **Never tag, push a tag, publish or deploy on your own initiative.** Propose the number with its reason and the exact
-  commands. A yes to the number is not a yes to publishing.
+- **Never tag, push a tag, publish or deploy on your own initiative.** Do everything that stays on this machine
+  (branch, cherry-pick, version, changelog, tests), then stop and show the number, its reason and the exact commands to
+  tag and push. "Get the fix out" or "ship it" asks for that preparation; since a pushed tag cannot be taken back, the
+  push needs its own yes.
 - **Publishing is often permanent.** Many registries never accept the same number twice, even after deletion. Say so
   before the command that does it, and use the tool's dry run when it has one.
 - Never change a test, a check or the changelog to make a release pass. Report what blocks it.

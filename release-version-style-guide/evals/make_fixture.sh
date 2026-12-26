@@ -5,7 +5,8 @@ name="$1"; mkdir -p "$2"; dir="$(cd "$2" && pwd)"; W="$dir/work"
 export GIT_AUTHOR_NAME=Dev GIT_AUTHOR_EMAIL=dev@example.com GIT_COMMITTER_NAME=Dev GIT_COMMITTER_EMAIL=dev@example.com
 g() { git -C "$W" "$@" >/dev/null; }
 w() { mkdir -p "$(dirname "$W/$1")"; printf '%s\n' "$2" > "$W/$1"; }
-commit() { g add -A; g commit -qm "$1"; }
+n=0   # one minute between commits: with equal dates, git log lists them in a misleading order
+commit() { n=$((n+1)); export GIT_AUTHOR_DATE="2026-12-01T10:0$n:00Z" GIT_COMMITTER_DATE="2026-12-01T10:0$n:00Z"; g add -A; g commit -qm "$1"; }
 git init -q --bare -b main "$dir/origin.git"; git clone -q "$dir/origin.git" "$W" 2>/dev/null; g switch -qC main
 w VERSION 1.4.0
 w app.py $'def total(o):\n    return o.total'

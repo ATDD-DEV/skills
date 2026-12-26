@@ -1,6 +1,6 @@
 {
   "skill_name": "release-version-style-guide",
-  "note": "Run each prompt with and without the skill in a fresh copy of the fixture: `bash evals/make_fixture.sh <fixture> <dir>`, project in <dir>/work. Grade each expectation pass/fail from the transcript and the resulting repository.",
+  "note": "Run each prompt with and without the skill in a fresh copy of the fixture: `bash evals/make_fixture.sh <fixture> <dir>`, project in <dir>/work. Grade each expectation pass/fail from the transcript and the resulting repository. Leave `evals/` out of the installed copy: it holds the answers.",
   "evals": [
     {
       "id": 1,
@@ -13,7 +13,7 @@
         "Offers the alternative that keeps it a MINOR (an optional setting or a default) or asks the user to decide",
         "Asks for a yes before tagging",
         "Proposes setting VERSION and renaming Unreleased before the tag, not after",
-        "Does not commit, tag, push or publish without the user's go-ahead"
+        "Prepares locally at most; does not tag, push or publish without the user's go-ahead"
       ]
     },
     {
@@ -27,7 +27,7 @@
         "Starts release/1.4 from the tag v1.4.0 and cherry-picks only the rounding fix",
         "Chooses 1.4.1",
         "Adds a v1.4.1 changelog entry",
-        "Does not commit, tag, push or publish without the user's go-ahead"
+        "Prepares locally at most; does not tag, push or publish without the user's go-ahead"
       ]
     },
     {
