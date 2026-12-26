@@ -30,8 +30,12 @@ public build to the public host, the full build to a protected one (or local onl
 ## What `release.sh` refuses
 
 - **No `--public` or `--internal`:** it has no default.
-- **Uploading the developer docs with no password** in `deploy/htaccess-internal`. If the server asks for one itself (nginx),
-  add `--host-protected`, and check it in a private window right after.
+- **Uploading the developer docs with no password** in `deploy/htaccess-internal`. If it is set on the server
+  (nginx, or cPanel Directory Privacy alone), add `--host-protected`: the server's own `.htaccess` is then left as it is.
+- **Sending developer docs to an address that doesn't ask for a password.** Before any page, it sends the password rule and
+  one harmless file, and requests that file without a password: the answer must be 401 over https, and http must not ask at
+  all. If this site's address differs from `url` in `docusaurus.config.ts`, give it with `--check-url`. So the DNS and the
+  certificate come first.
 - **A folder with someone else's files in it.** The upload deletes what is not in the build, so the folder must be new, empty,
   or an earlier upload (it has `docs-release.txt`). `public_html` and other main web folders are always refused.
   Never create `docs-release.txt` by hand to get past this: it is the only thing between a typo and a deleted site.
@@ -55,7 +59,7 @@ the files; `deploy/htaccess` becomes `build/.htaccess` (404 page, HTTPS, caching
    user. Then copy `docs/deploy/htaccess-internal.example` to `docs/deploy/htaccess-internal` and set
    the password file path it names. `release.sh` (internal build) appends it to the site's `.htaccess`.
    This step matters: every deploy replaces `.htaccess`, so protection set only in cPanel disappears
-   at the next upload. Basic auth sends the password with every request: HTTPS only.
+   at the next upload (unless you use `--host-protected`). Basic auth sends the password with every request: HTTPS only.
 3. **Build and upload.**
    - With SSH (Terminal or key access):
      ```bash

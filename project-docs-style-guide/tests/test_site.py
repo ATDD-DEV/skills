@@ -74,6 +74,7 @@ STUBS = {
     "npm": 'echo "npm $*" >> "$LOG"; rm -rf build; mkdir -p build; echo home > build/index.html\n'
            '[ "$2" != build:internal ] && [ -z "${LEAK:-}" ] || { mkdir -p build/dev; echo secret > build/dev/index.html; }\n',
     "ssh": '[ -z "${SSH_FAILS:-}" ] || exit 255\nshift; sh -c "$(printf %s "$*" | sed "s#/home/user#$SERVER#g")"\n',
+    "curl": 'for u in "$@"; do :; done; echo "curl $u" >> "$LOG"; case "$u" in https:*) printf %s "${HTTPS_CODE:-401}" ;; *) printf %s "${HTTP_CODE:-301}" ;; esac\n',
     "rsync": 'echo "rsync $*" >> "$LOG"; a=(); for x in "$@"; do a+=("$(printf %s "$x" | sed "s#^[^ ]*:/home/user#$SERVER#")"); done\nexec "$RSYNC" "${a[@]}"\n',
 }
 
@@ -159,9 +160,35 @@ class TestRelease(Base):
         self.assertNotIn("Require valid-user", (self.live / ".htaccess").read_text())
         self.assertFalse((self.live / "dev").exists())
 
-    def test_host_protected(self):
-        self.upload("--host-protected", kind="--internal")
+    def test_password_set_on_the_server_survives(self):
+        self.live.mkdir()
+        (self.live / ".htaccess").write_text("AuthType Basic")  # written by cPanel
+        self.assertIn("would delete", self.upload(code=1))
+        for _ in range(2):
+            self.upload("--host-protected", kind="--internal")
+            self.assertEqual((self.live / ".htaccess").read_text(), "AuthType Basic")
         self.assertTrue((self.live / "dev").exists())
+
+    def test_developer_pages_wait_until_the_address_asks_for_a_password(self):
+        shutil.copy(self.site / "deploy/htaccess-internal.example", self.site / "deploy/htaccess-internal")
+        for env in ({"HTTPS_CODE": "200"}, {"HTTPS_CODE": "404"}, {"HTTPS_CODE": "000"}, {"HTTP_CODE": "401"}, {"HTTP_CODE": "200"}):
+            for flag in ([], ["--host-protected"]):
+                with self.subTest(env=env, flag=flag):
+                    self.assertIn("o developer page", self.upload(*flag, kind="--internal", code=1, **env))
+                    self.assertFalse((self.live / "dev").exists())
+                    self.assertFalse((self.live / "index.html").exists())
+        self.upload(kind="--internal")
+        self.assertTrue((self.live / "dev").exists())
+
+    def test_which_address_is_asked(self):
+        self.upload("--host-protected", kind="--internal")
+        self.assertIn("curl https://docs.example.com/docs-release.txt?", self.log.read_text())
+        self.upload("--host-protected", "--check-url", "https://team.example.com/x/", kind="--internal")
+        self.assertIn("curl https://team.example.com/x/docs-release.txt?", self.log.read_text())
+        self.assertIn("in the clear", self.upload("--host-protected", "--check-url", "http://team.example.com", kind="--internal", code=1))
+        self.log.write_text("")
+        self.upload()  # the public site has nothing to protect
+        self.assertNotIn("curl", self.log.read_text())
 
     def test_leaking_public_build_is_not_uploaded(self):
         self.assertIn("developer docs found", self.upload(code=1, LEAK="1"))

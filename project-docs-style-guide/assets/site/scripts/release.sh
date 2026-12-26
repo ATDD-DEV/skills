@@ -6,8 +6,10 @@
 #   scripts/release.sh --public --rsync user@host:/home/user/docs.example.com [--dry-run]
 #                                                       build, then upload over SSH
 #
-# There is no default: say who will read it. An internal upload needs deploy/htaccess-internal (a password),
-# or --host-protected when the server itself asks for one.
+# There is no default: say who will read it. An internal upload needs a password: deploy/htaccess-internal on
+# Apache or LiteSpeed, or --host-protected when it is set on the server (nginx, cPanel Directory Privacy); the
+# server's own .htaccess is then left alone. Either way the live address must ask for the password before any
+# developer page is sent. The address comes from docusaurus.config.ts; --check-url gives another one.
 #
 # The upload makes the remote folder an exact copy of the build, so it DELETES everything else in it. It
 # therefore refuses a folder that is neither empty nor an earlier upload (recognised by docs-release.txt).
@@ -19,7 +21,7 @@ die() { echo "error: $*" >&2; exit 1; }
 site="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$site"
 
-kind=""; target=""; dry=0; host_protected=0
+kind=""; target=""; dry=0; host_protected=0; check_url=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --public|--internal)
@@ -28,7 +30,8 @@ while [ $# -gt 0 ]; do
     --rsync) target="${2:-}"; [ -n "$target" ] || die "--rsync needs user@host:/path"; shift ;;
     --dry-run) dry=1 ;;
     --host-protected) host_protected=1 ;;
-    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    --check-url) check_url="${2:-}"; [ -n "$check_url" ] || die "--check-url needs https://address/"; shift ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
   shift
@@ -38,9 +41,22 @@ done
 
 if [ "$kind" = internal ] && [ ! -f deploy/htaccess-internal ] && [ $host_protected -eq 0 ]; then
   [ -z "$target" ] || die "the developer docs would be readable by anyone. Create deploy/htaccess-internal (see
-       htaccess-internal.example), or add --host-protected if the server already asks for a password"
+       htaccess-internal.example), or add --host-protected if the password is set on the server itself"
   echo "WARNING: this zip holds the developer docs and no password rule. Don't extract it on a public host." >&2
 fi
+
+if [ "$kind" = internal ] && [ -n "$target" ]; then
+  if [ -z "$check_url" ]; then
+    check_url="$(sed -nE "s/^ *url: '([^']+)'.*/\1/p" docusaurus.config.ts | head -1)$(sed -nE "s/^ *baseUrl: '([^']+)'.*/\1/p" docusaurus.config.ts | head -1)"
+  fi
+  [[ "$check_url" =~ ^https://[A-Za-z0-9._:-]+(/[A-Za-z0-9._/-]*)?$ ]] ||
+    die "developer docs need an https:// address, or the password travels in the clear. Got: ${check_url:-nothing}"
+  check_url="${check_url%/}"
+fi
+
+# With --host-protected the .htaccess on the server may hold the password rule: never send, delete or count it.
+keep='\.well-known|cgi-bin'
+[ $host_protected -eq 0 ] || keep="$keep|\.htaccess"
 
 if [ -n "$target" ]; then
   # Checked before the build, so a wrong path fails at once.
@@ -59,7 +75,7 @@ if [ -n "$target" ]; then
   state="$(ssh "$host" "if [ -f '$path/docs-release.txt' ]; then echo ours
     elif [ ! -e '$path' ]; then echo new
     elif [ ! -d '$path' ] || ! ls -A '$path' >/dev/null 2>&1; then echo unreadable
-    elif [ -z \"\$(ls -A '$path' | grep -vxE '\.well-known|cgi-bin')\" ]; then echo new
+    elif [ -z \"\$(ls -A '$path' | grep -vxE '$keep')\" ]; then echo new
     else echo other; fi")" || die "could not look at $path on $host"
   case "$state" in
     ours|new) ;;
@@ -88,10 +104,26 @@ echo "$name $kind $version" > build/docs-release.txt
 if [ -n "$target" ]; then
   # .well-known (certificate checks) and cgi-bin (made by cPanel) are left alone.
   opts=(-az --delete-after --exclude=/.well-known --exclude=/cgi-bin)
+  [ $host_protected -eq 0 ] || opts+=(--exclude=/.htaccess)
   if [ $dry -eq 1 ]; then
     rsync "${opts[@]}" --dry-run --itemize-changes build/ "$host:$path/"
     echo "dry run: nothing was changed on $host"
   else
+    if [ "$kind" = internal ]; then
+      # Send the password rule and a harmless file, and ask for that file as a stranger would.
+      first=(build/docs-release.txt)
+      if [ $host_protected -eq 0 ]; then first+=(build/.htaccess); fi
+      rsync -az "${first[@]}" "$host:$path/"
+      ask() { curl -s -o /dev/null -m 20 -w '%{http_code}' "$1/docs-release.txt?check=$RANDOM" || true; }
+      code="$(ask "$check_url")"
+      [ "$code" = 401 ] || die "$check_url does not ask for a password (answer: $code, expected 401), so no developer page
+       was sent. Is the address right and already serving this folder? nginx ignores .htaccess files"
+      code="$(ask "http://${check_url#https://}")"
+      case "$code" in
+        401|2*) die "http://${check_url#https://} answers $code without moving to https first, so the password would travel in
+       the clear. Force HTTPS for this address on the server. No developer page was sent" ;;
+      esac
+    fi
     rsync "${opts[@]}" build/ "$host:$path/"
     echo "uploaded $kind $version to $host:$path"
   fi

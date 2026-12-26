@@ -1,4 +1,4 @@
-# Basic auth for the INTERNAL build (user guide + developer docs) on cPanel.
+# Password for the INTERNAL build (user guide + developer docs) on Apache or LiteSpeed.
 # release.sh appends deploy/htaccess-internal (this file, renamed) to build/.htaccess for internal
 # builds only. Keeping it in the release matters: every deploy replaces .htaccess, which would drop
 # protection set up once in cPanel's Directory Privacy.
@@ -6,7 +6,16 @@
 # 1. cPanel -> Directory Privacy -> the docs document root -> "Password protect" -> add a user.
 #    That creates the password file below (check its path in File Manager).
 # 2. Copy this file to deploy/htaccess-internal and fix USER and the folder name.
-AuthType Basic
-AuthName "Documentation"
-AuthUserFile "/home/USER/.htpasswds/docs.example.com/passwd"
-Require valid-user
+<If "%{HTTPS} == 'on'">
+  AuthType Basic
+  AuthName "Documentation"
+  AuthUserFile "/home/USER/.htpasswds/docs.example.com/passwd"
+  Require valid-user
+  Header always set Strict-Transport-Security "max-age=31536000"
+</If>
+<Else>
+  # Apache asks for the password before it follows the redirect in the rules above, which would send it in
+  # the clear. So over http nothing is served and nothing is asked: the refusal itself leads to https.
+  Require all denied
+  ErrorDocument 403 "https://%{HTTP_HOST}%{REQUEST_URI}"
+</Else>
