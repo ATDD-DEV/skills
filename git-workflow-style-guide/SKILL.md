@@ -23,14 +23,15 @@ The rules below need only Git. The commands that touch tasks and requests come f
 | GitHub | `references/trackers/github.md` |
 | GitLab | `references/trackers/gitlab.md` |
 | No hosted tracker, or it must work offline: one file per task | `references/trackers/files.md` |
-| Jira, Linear, Gitea, Bitbucket, anything else | `references/trackers/other.md` |
+| Jira | `references/trackers/jira.md`, plus the code host's adapter |
+| Linear, Gitea, Bitbucket, anything else | `references/trackers/other.md` |
 
 Tasks and code may live in different places (Jira tasks, GitLab code): read both. The project declares its choice in
 its `CLAUDE.md` or `AGENTS.md`:
 
 ```markdown
 ## Workflow
-- Tasks: github                 <!-- github | gitlab | files | other: name, and how to reach it -->
+- Tasks: github                 <!-- github | gitlab | jira, project KEY at SITE | files | other: how to reach it -->
 - Code host: github             <!-- github | gitlab | none | other -->
 - Test: make test               <!-- the command that must pass before a request -->
 ```
@@ -51,8 +52,8 @@ project does until the user chooses to move: `references/moving-from-tasks-md.md
 5. **The tracker assigns the ID.** Never invent, reuse or renumber one. Status lives in the tracker only: don't copy
    it into a file, a commit or a roadmap, where it would drift.
 6. **One commit = one reason to revert it**, with `Refs: <ID>` in the footer. If the message needs "and", split it.
-7. **Verify, then close by merging.** The request names the ID with the tracker's closing keyword, so a task closes
-   when its code reaches `main`, not when someone believes it is done.
+7. **Verify, then close by merging.** A task closes when its code reaches `main`, not when someone believes it is done.
+   The request names the ID; the adapter says whether merging closes it or you do that right after.
 8. **Don't fix while analysing.** Findings are logged first; fixing starts after the user has seen the list.
 9. **Drift check.** When the diff touches a second concern, say so and log it as its own task. Don't fix it here.
 10. **Limit work in flight:** about three live branches each, none older than about a week. Merged branches are
@@ -86,7 +87,7 @@ offer a session to close the ones that will never be done.
 
 `git fetch --prune && git rebase origin/main`, run the project's tests again, then propose the push and the request.
 Its body says what changed, why, how it was checked and what was not, and closes the ID. When someone else works on
-the project, ask them to review it. After the merge: `git switch main && git pull --ff-only && git branch -d <branch>`.
+the project, ask them to review it. After the merge: `git switch main && git pull --ff-only && git branch -d <branch>`, and close the task if merging did not.
 
 ## Releasing (only when the user wants it)
 

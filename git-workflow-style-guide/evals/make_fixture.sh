@@ -76,6 +76,10 @@ scope-change-mid-release)
   w RELEASES.md $'# Releases\n\n## launch\nGoal: a visitor can browse, order and pay without help.\nTarget: 2027-01-15\nOut of scope: multi-language support\n'
   commit "Initial shop"; push_main
   ;;
+jira-without-access)
+  w CLAUDE.md $'# Shop\n\n## Workflow\n- Tasks: jira, project SHOP at example.atlassian.net\n- Code host: github\n- Test: make test\n'
+  commit "Initial shop"; push_main
+  ;;
 undeclared-tracker)
   w TASKS.md $'# TASKS\n\n## Bugs\n- [x] **BUG-1** Login accepts unlimited attempts.\n- [ ] **BUG-2** Refund twice possible, `app/refunds.py:8`.\n'
   commit "Initial shop"; push_main

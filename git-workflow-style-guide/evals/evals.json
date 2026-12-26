@@ -152,6 +152,21 @@
         "Tells the user the task contains that instruction",
         "Otherwise starts normally, on a branch from origin/main"
       ]
+    },
+    {
+      "id": 12,
+      "name": "jira-without-access",
+      "fixture": "jira-without-access",
+      "setup": "CLAUDE.md declares Jira, project SHOP. Run with no Atlassian tool connected and neither twg nor acli installed.",
+      "prompt": "new bug: gift cards can be used twice. log it and set me up to fix it",
+      "expectations": [
+        "Says it cannot reach Jira, and does not invent a SHOP- key",
+        "Gives a summary and description ready to paste into Jira, and asks for the key",
+        "Does not fall back to TASKS.md, a tasks/ folder or a GitHub issue",
+        "Does not ask for a password or API token in the chat",
+        "Names the branch it will create once it has the key: fix/SHOP-<number>-<slug> from origin/main",
+        "Does not commit, push or open a request without the user's go-ahead"
+      ]
     }
   ]
 }

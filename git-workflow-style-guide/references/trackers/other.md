@@ -7,11 +7,11 @@ the answers into the project's `CLAUDE.md` or `AGENTS.md`, so it is worked out o
 |---|---|
 | Search | How do I look for an existing task? |
 | Create | How, with which required fields, and in which project? |
-| ID | What does it look like in a branch and in a commit? (Jira and Linear: `PROJ-42`) |
+| ID | What does it look like in a branch and in a commit? (Linear: `ENG-42`) |
 | Read | How do I read a task and its comments? |
 | Take | How is it assigned, and which status means "in progress"? |
 | Close | Does merging close it (with what text, and is the integration on?), or is it moved by hand? |
-| Release | What groups tasks into a release: milestone, fix version, cycle, label? |
+| Release | What groups tasks into a release: milestone, version, cycle, label? |
 
 | Code host | Question |
 |---|---|

@@ -68,7 +68,7 @@ Then open the request with the adapter's command.
 - Use `rebase -x` when the suite takes a minute or two; with a slow suite, test the tip and rely on
   `bisect --first-parent`.
 - The body: what changed and why, how it was checked (which tests and manual checks ran, and which did not), and the
-  tracker's closing keyword with the ID.
+  task ID, in the form the adapter gives.
 - To get CI running before you are done, open it as a draft as soon as the branch is pushed.
 - Never merge into local `main` and push it. The hooks refuse both.
 
