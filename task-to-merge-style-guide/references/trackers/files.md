@@ -18,7 +18,8 @@ release: none
 Done when a 1-million-row export finishes without growing memory.
 ```
 
-New ID:
+New ID. **Run this on its own, before writing the file, and use what it prints.** Never make one up, even if the command
+fails: invented IDs look random but repeat, and then two tasks share one. If it cannot run, ask the user to run it.
 
 ```bash
 echo "T-$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')"
@@ -33,10 +34,10 @@ echo "T-$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')"
 | What is in a release | `grep -lx 'release: 1.4' tasks/*.md` |
 | Who has it | `git branch -a --list '*T-3f9a1c*'` |
 
-- **Log** by adding the file on the branch you are on, as its own commit. There is no hurry: the ID cannot clash. A
+- **Log** by adding the file on the branch you are on, uncommitted until the user says go, then as its own commit. There is no hurry: the ID cannot clash. A
   review's findings go together on a `chore/log-<topic>` branch. Nothing is written on `main`.
 - **Starting a task whose file is not on `main` yet:** cherry-pick the commit that added it onto the new branch.
-- **Close** by setting `status: done` on the task's branch, in the same request as the code, so both reach `main`
+- **Close** when the work is finished and tested, not before, by setting `status: done` on the task's branch, in the same request as the code, so both reach `main`
   together. Keep closed files: the ID in old commits still leads somewhere.
 - The list on a branch is only as fresh as its last rebase. Read it on an up-to-date `main`.
 - **The request** comes from the code host's adapter. With no host: `references/git.md`, "No remote".
