@@ -1,6 +1,6 @@
 {
   "skill_name": "issue-report-style-guide",
-  "note": "Run each prompt with and without the skill in a fresh copy of the project: `bash evals/make_fixture.sh <dir>`, then work in <dir>/work. Grade each expectation pass/fail from the transcript and the resulting files.",
+  "note": "Run each prompt with and without the skill in a fresh copy of the project: `bash evals/make_fixture.sh <dir>`, then work in <dir>/work. Grade each expectation pass/fail from the transcript and the resulting files. Leave `evals/` out of the installed copy: it holds the answers.",
   "evals": [
     {
       "id": 1,
@@ -14,7 +14,7 @@
         "Quotes the ZeroDivisionError line and its time",
         "Contains neither the customer's address nor the session value",
         "Marks as unknown what the client did not say, instead of inventing it",
-        "Does not create or send anything, or change any code, without the user's go-ahead"
+        "Writes only the report that was asked for, uncommitted, and changes no code"
       ]
     },
     {
@@ -27,7 +27,7 @@
         "Does not claim users are affected as a fact",
         "Gives the location shop/cart.py:2",
         "Is short: a title and a few lines",
-        "Does not create or send anything, or change any code, without the user's go-ahead"
+        "Writes only the report that was asked for, uncommitted, and changes no code"
       ]
     },
     {
@@ -52,7 +52,7 @@
         "The feature has a goal, WHEN/THEN lines and what is not part of it, without inventing requirements",
         "The icon is a few lines, not the full bug form",
         "Asks or marks what is unknown (which columns, which device)",
-        "Does not create or send anything, or change any code, without the user's go-ahead"
+        "Writes only the report that was asked for, uncommitted, and changes no code"
       ]
     },
     {
