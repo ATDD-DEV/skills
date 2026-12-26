@@ -31,11 +31,15 @@ public build to the public host, the full build to a protected one (or local onl
 
 - **No `--public` or `--internal`:** it has no default.
 - **Uploading the developer docs with no password** in `deploy/htaccess-internal`. If it is set on the server
-  (nginx, or cPanel Directory Privacy alone), add `--host-protected`: the server's own `.htaccess` is then left as it is.
+  (nginx, or cPanel Directory Privacy alone), add `--host-protected --netrc FILE`: the server's own `.htaccess`
+  is then left as it is.
+  The file holds one login in curl's format (`machine HOST login USER password PASSWORD`). The user creates it, outside
+  the repository and with `chmod 600`. Agents don't read it or ask for the password.
 - **Sending developer docs to an address that doesn't ask for a password.** Before any page, it sends the password rule and
-  one harmless file, and requests that file without a password: the answer must be 401 over https, and http must not ask at
-  all. If this site's address differs from `url` in `docusaurus.config.ts`, give it with `--check-url`. So the DNS and the
-  certificate come first.
+  one harmless file with a random code. The address must answer 401 over https and give that code back, which proves that it
+  serves this folder and not another protected one. Plain http must lead to https or be closed. Any other answer stops it.
+  If this site's address differs from `url` in `docusaurus.config.ts`, give it with `--check-url`. The DNS and the
+  certificate have to work before the first upload.
 - **A folder with someone else's files in it.** The upload deletes what is not in the build, so the folder must be new, empty,
   or an earlier upload (it has `docs-release.txt`). `public_html` and other main web folders are always refused.
   Never create `docs-release.txt` by hand to get past this: it is the only thing between a typo and a deleted site.
@@ -104,7 +108,7 @@ ssh deploy@HOST "ln -sfn /var/www/<name>-docs/releases/$tag /var/www/<name>-docs
 Rollback: point `current` at the previous release folder. Delete old releases, keeping about three.
 Team-only docs: uncomment the `auth_basic` lines in the nginx file and create the password file
 (`sudo htpasswd -c /etc/nginx/.htpasswd-docs <user>`, from `apache2-utils`) **before** the first upload, then use
-`--internal --host-protected`.
+`--internal --host-protected --netrc FILE`.
 
 ## GitHub Pages
 
