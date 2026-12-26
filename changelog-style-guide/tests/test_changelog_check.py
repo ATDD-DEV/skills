@@ -67,6 +67,18 @@ class TestChangelogCheck(unittest.TestCase):
         self.assertIn("email address", self.ok("## v1.0.0\n- ask jo@acme.io\n"))
         self.assertNotIn("email address", self.ok("## v1.0.0\n- ask jo@example.com\n"))
 
+    def test_secret_is_found_wherever_it_hides(self):
+        token = "ghp_" + "a1B2" * 9
+        for text in (f"## v1.0.0\n- a\n\n```\ncurl {token}\n```\n", f"## v1.0.0\n- a\n  ~~~\n  {token}\n  ~~~\n",
+                     f"## v1.0.0\n### {token}\n- a\n", f"## {token}\n- a\n", f"intro {token}\n\n## v1.0.0\n- a\n",
+                     f"## v1.1.0\n- a\n## v1.0.0\n- old {token}\n", f"## v1.0.0\n- a\n```{token}\n```\n"):
+            self.bad(text, "looks like a secret")
+
+    def test_code_block_ends_only_at_its_own_marker(self):
+        self.assertIn("1 bullets", self.ok("## v1.0.0\n- a\n\n````\n```\n~~~\n- no\n````\n"))
+        self.bad("## v1.0.0\n- a\n\n```\n~~~\n- **Breaking:** b\n", "never closed")
+        self.bad("## v1.0.0\n- a ok\n```x``` inline\n- **Breaking:** b\n", "a breaking change")
+
     def test_code_blocks_are_not_headings(self):
         self.assertIn("newest entry: 1 bullets", self.ok("## v1.0.0\n- a\n\n```\n## v9.9.9\n- no\n```\n"))
 

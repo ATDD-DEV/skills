@@ -2,7 +2,8 @@
 # Check a changelog against changelog-style-guide. Read-only.
 # Usage: changelog_check.sh [FILE] [--all] [--max-words N]
 #   FILE          default CHANGELOG.md
-#   --all         check every entry, not only the newest (older entries are history: read, don't rewrite)
+#   --all         check every entry, not only the newest (older entries are history: read, don't rewrite).
+#                 Secrets are looked for in the whole file either way. Known token formats only: silence is not proof.
 #   --max-words   longest bullet that passes without a warning (default 60; the style aims for 40)
 # Prints "ERROR line: ..." and "warn line: ...". Exit 0 = no errors, 1 = errors, 2 = no file or no entries, 64 = usage.
 set -u
@@ -46,7 +47,17 @@ function below(a, b,   x, y, i, n, m) {         # a < b, by number
   return 0
 }
 { sub(/\r$/, "") }
-/^(```|~~~)/ { fence = !fence }
+# These two come before every rule that skips a line, so code blocks and headings are scanned too. A secret is reported
+# in any entry, old ones included: it is just as public there.
+/(AKIA[0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]|gh[pousr]_[A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9]|glpat-[A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9]|-----BEGIN [A-Z ]*PRIVATE KEY)/ { say("ERROR", NR, "looks like a secret") }
+entries && checked && /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z][A-Za-z]+/ && !/@example\.(com|org|net)/ { say("warn", NR, "looks like an email address") }
+{ t = $0; sub(/^[ \t]+/, "", t) }
+t ~ /^(```|~~~)/ {                             # a code block ends only at the same marker, at least as long
+  c = substr(t, 1, 1); n = 0; while (substr(t, n + 1, 1) == c) n++
+  rest = substr(t, n + 1)
+  if (!fence && !(c == "`" && index(rest, "`"))) { fence = NR; fchar = c; flen = n; content = 1; next }
+  if (fence && c == fchar && n >= flen && rest ~ /^[ \t]*$/) { fence = 0; next }
+}
 fence { if (bline) btext = btext " " $0; content = 1; next }
 /^## / {
   end_section(); entries++; checked = (all || entries == 1)
@@ -67,14 +78,13 @@ fence { if (bline) btext = btext " " $0; content = 1; next }
   if (checked && tolower(section) ~ /^breaking/ && sections > 0) say("warn", NR, "\"Breaking changes\" goes first")
   insection[tolower(section)] = 1; sections++; next
 }
-entries && checked && /(AKIA[0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]|gh[pousr]_[A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9]|glpat-[A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9]|-----BEGIN [A-Z ]*PRIVATE KEY)/ { say("ERROR", NR, "looks like a secret") }
-entries && checked && /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z][A-Za-z]+/ && !/@example\.(com|org|net)/ { say("warn", NR, "looks like an email address") }
 /^[-*] / { end_bullet(); bline = NR; btext = substr($0, 3); content = 1; next }
 /^[ \t]*$/ { next }
 /^[ \t]/ { if (bline) { t = $0; sub(/^[ \t]+/, "", t); btext = btext " " t }; content = 1; next }
 { if (bline) btext = btext " " $0; content = 1 }
 END {
   end_section()
+  if (fence) say("ERROR", fence, "this code block is never closed, so what follows was not checked")
   if (!entries) { print "no \"## \" entries found"; exit 2 }
   printf "%s: %d bullets, %d words, %d errors, %d warnings\n", (all ? entries " entries" : "newest entry"), bullets, words, errors, warns
   exit (errors > 0)
