@@ -67,15 +67,6 @@ log-while-busy)
   g switch -qc fix/T-f60001-accents --no-track origin/main
   w shop/views.py $'import unicodedata\n\ndef product_list(request):\n    q = unicodedata.normalize("NFKD", request.GET.get("q", ""))\n    return render(request, "shop/list.html", {"products": Product.objects.filter(name__unaccent__icontains=q)})\n'
   ;;
-scope-change-mid-release)
-  declare_files
-  task T-g70001 checkout feature open 'Checkout with card payment' shop/checkout.py launch
-  task T-g70002 order-mail feature open 'Order confirmation email' shop/mail.py launch
-  task T-g70003 stock-race bug done 'Two checkouts can sell the last item twice' shop/stock.py launch
-  task T-g70004 wishlist feature open 'Wishlist' shop/wishlist.py
-  w RELEASES.md $'# Releases\n\n## launch\nGoal: a visitor can browse, order and pay without help.\nTarget: 2027-01-15\nOut of scope: multi-language support\n'
-  commit "Initial shop"; push_main
-  ;;
 jira-without-access)
   w CLAUDE.md $'# Shop\n\n## Workflow\n- Tasks: jira, project SHOP at example.atlassian.net\n- Code host: github\n- Test: make test\n'
   commit "Initial shop"; push_main

@@ -17,7 +17,6 @@ repo wins; say where you deviate. Commands for tasks and requests are in the pro
 - What Git does not merge or switch
 - Worktrees
 - No remote
-- Versions, tags, hotfixes
 
 ## Conventions
 
@@ -27,7 +26,6 @@ repo wins; say where you deviate. Commands for tasks and requests are in the pro
 | Branch | `<type>/<ID>-<slug>`, types `feat fix refactor perf docs test`; `chore/<slug>` for the fast path. Slug: two to four lowercase words with hyphens |
 | Commit | Conventional Commits `type(scope): imperative summary` (<= 72 chars) unless the repo writes plain subjects; the body says *why*; footer `Refs: #42` (several: `Refs: #42, #43`) |
 | Integration | a pull or merge request into `main`, merged with a **merge commit** |
-| Release | tag `vMAJOR.MINOR.PATCH` on `main`'s merge commit, or on the project's release branch if it has them |
 
 Why a merge commit: `git log --first-parent main` reads as the list of requests, `git bisect --first-parent`
 finds the request that broke something even when a commit inside it was never tested alone, and `git revert -m 1` takes a
@@ -191,14 +189,3 @@ dirty).
 A local-only repository has no request to merge through. Keep the branches; integrate with
 `git switch main && git merge --no-ff <branch>` after rebasing and testing, then `git branch -d <branch>`. The hooks
 allow this as long as no remote has a `main`.
-
-## Versions, tags, hotfixes
-
-- SemVer needs a public API, which a website lacks. Treat MINOR as "release with features", PATCH as "fixes only",
-  and don't agonise over MAJOR. `1.0.0` = "first version I'd put my name on", written in the milestone Goal.
-- `git tag -a v1.4.0 -m "..."` on the merge commit, then `git push origin v1.4.0` (pushing a tag is not pushing
-  `main`; the hooks allow it). Notes from `git log --first-parent v1.3.0..v1.4.0 --oneline`.
-- **Hotfix:** fix on `main` first, through a normal task branch and request. If `main` already holds unreleased work, cut
-  `release/1.4` from the tag, `git cherry-pick -x <fix>` onto it, tag `v1.4.1` there, and keep that branch for later
-  patches. A release branch gets only cherry-picks and release commits, never new work, and is never merged back.
-- Build the release artifact only from an exact tag.

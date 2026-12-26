@@ -1,6 +1,6 @@
 ---
 name: git-workflow-style-guide
-description: Task-to-release git workflow for one developer or a small team working with coding agents, on any stack, code host and issue tracker (GitHub, GitLab, Jira, Linear, or plain files in the repo). Every task lives in the project's tracker, gets one short-lived branch from the remote's main, and reaches main only through a pull or merge request that closes it; releases are tracker milestones shipped as tags. Use it whenever work is started, logged, switched, finished or shipped - "log this as a task", "open an issue", "start 42", "open a PR/MR", "is main up to date", "I committed on main by mistake", "clean up my branches", "my tree is a mess", "review this and log what you find", "move TASKS.md to issues", tagging, versioning, "what's left for 1.0", "is this ready to ship" - and before the first edit of any fix, feature or refactor, to put the work on the right branch, even if the user does not name the workflow.
+description: Task-to-merge git workflow for one developer or a small team working with coding agents, on any stack, code host and issue tracker (GitHub, GitLab, Jira, Linear, or plain files in the repo). Every task lives in the project's tracker, gets one short-lived branch from the remote's main, and reaches main only through a pull or merge request that closes it. Use it whenever work is started, logged, switched or finished - "log this as a task", "open an issue", "start 42", "open a PR/MR", "is main up to date", "I committed on main by mistake", "clean up my branches", "my tree is a mess", "review this and log what you find", "move TASKS.md to issues" - and before the first edit of any fix, feature or refactor, to put the work on the right branch, even if the user does not name the workflow. Not for planning, numbering, tagging or patching a release, which is release-version-style-guide.
 ---
 
 # Git workflow
@@ -9,7 +9,7 @@ One pipeline. Each step hands the next a **task ID**, and the tracker, not a fil
 
 ```
 task in the tracker -> branch from origin/main -> commits (Refs: ID) -> verify -> request that closes the ID
-     -> merge commit on main -> [milestone] -> tag
+     -> merge commit on main, task closed
 ```
 
 "Request" means a pull request or a merge request. `main` means the remote's default branch, whatever its name.
@@ -75,8 +75,9 @@ Run `bash <skill-dir>/scripts/triage.sh .` (read-only) and report it in 3-5 line
 
 ## Logging tasks
 
-**Search the tracker before creating**: a duplicate costs more than the search. A task is a title that states the
-problem, where it is (`path:line`), what "done" looks like, a type (bug, feature, chore...) and a priority.
+**Search the tracker before creating**: a duplicate costs more than the search. A task needs at
+least the problem, where it is, and what "done" looks like; `issue-report-style-guide`, if installed, decides how it is
+written.
 
 **Reviewing code or hunting bugs:** read, collect findings, and change nothing, one-liners included. Show the list
 ordered by priority, let the user cut and reorder it, then create only what they approve. A finding nobody will act on
@@ -89,11 +90,11 @@ offer a session to close the ones that will never be done.
 Its body says what changed, why, how it was checked and what was not, and closes the ID. When someone else works on
 the project, ask them to review it. After the merge: `git switch main && git pull --ff-only && git branch -d <branch>`, and close the task if merging did not.
 
-## Releasing (only when the user wants it)
+## Releasing
 
-**Whatever is deployed must be a tag**, and an artifact is named with it, so "what is live?" always has an answer. To
-ship what is done, tag the merge commit on `main`. To plan a release ahead, or to check one is ready, use
-`references/releases.md`.
+This skill ends when the work is merged; merging is not releasing. Planning a release, choosing its number, tagging and
+hotfixes belong to `release-version-style-guide`. If it is not installed, follow the project's own release document, or
+ask. Assigning a task to a release is in the tracker's adapter.
 
 ## Rails for agents
 
