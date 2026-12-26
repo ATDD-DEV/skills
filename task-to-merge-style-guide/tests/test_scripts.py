@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Regression tests for the scripts (triage, next_id, install_hooks, roadmap_check) and the hooks.
+"""Regression tests for the scripts (triage, install_hooks), the hooks and the eval fixtures.
 
 Run:  python3 -I tests/test_scripts.py
 Each test builds a throwaway project in a temp dir; nothing in the repo is touched.
 """
+import json
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,16 +23,8 @@ def git(cwd, *args):
     return r
 
 
-def checker(d):
-    return run([sys.executable, "-I", str(SCRIPTS / "roadmap_check.py"), str(d)], d)
-
-
 def triage(d):
     return run(["bash", str(SCRIPTS / "triage.sh"), str(d)], d)
-
-
-def next_id(d, prefix):
-    return run(["bash", str(SCRIPTS / "next_id.sh"), prefix, str(d)], d)
 
 
 def install_hooks(d, *args):
@@ -63,86 +55,12 @@ class Project(unittest.TestCase):
         git(self.d, "init", "-q", "--bare", "-b", "main", str(origin))
         git(self.d, "clone", "-q", str(origin), str(work))
         git(work, "switch", "-qc", "main")
-        (work / "TASKS.md").write_text("- [ ] **BUG-1** a\n", encoding="utf-8")
-        git(work, "add", "TASKS.md")
+        (work / "README.md").write_text("x\n", encoding="utf-8")
+        git(work, "add", "README.md")
         git(work, "commit", "-qm", "x")
         git(work, "push", "-q", "-u", "origin", "main")
         git(work, "remote", "set-head", "origin", "main")
         return work
-
-
-class TestChecker(Project):
-    def test_missing_tasks_exit_2(self):
-        self.assertEqual(checker(self.d).returncode, 2)
-
-    def test_no_roadmap_lists_unscheduled(self):
-        self.write("TASKS.md", "- [ ] **BUG-1** a\n")
-        r = checker(self.d)
-        self.assertEqual(r.returncode, 0)
-        self.assertIn("UNSCHEDULED open tasks (1): BUG-1", r.stdout)
-
-    def test_consistent(self):
-        self.write("TASKS.md", "- [x] **BUG-1** a\n- [ ] **FEAT-2** b\n")
-        self.write("ROADMAP.md", "## A\nStatus: active\n### Scope\n- BUG-1\n- FEAT-2 (could)\n")
-        r = checker(self.d)
-        self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("1/2 done", r.stdout)
-        self.assertIn("open: FEAT-2", r.stdout)
-
-    def test_done_section_note_counts_as_done(self):
-        # regression: used to report "BUG-1 is in ROADMAP but not in TASKS.md"
-        self.write("TASKS.md", "## Done\n- BUG-1 fixed login\n## Bugs\n- [ ] **BUG-2** x\n")
-        self.write("ROADMAP.md", "## A\nStatus: active\n### Scope\n- BUG-1\n- BUG-2\n")
-        r = checker(self.d)
-        self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("1/2 done", r.stdout)
-
-    def test_duplicate_task_id_is_error(self):
-        self.write("TASKS.md", "- [ ] **BUG-2** a\n- [ ] **BUG-2** b\n")
-        r = checker(self.d)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("BUG-2 is defined more than once", r.stdout)
-
-    def test_roadmap_id_not_in_tasks(self):
-        self.write("TASKS.md", "- [ ] **BUG-1** a\n")
-        self.write("ROADMAP.md", "## A\nStatus: active\n### Scope\n- BUG-9\n")
-        r = checker(self.d)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("BUG-9 is in ROADMAP", r.stdout)
-
-    def test_id_in_two_places(self):
-        self.write("TASKS.md", "- [ ] **BUG-1** a\n")
-        self.write("ROADMAP.md", "## A\nStatus: active\n### Scope\n- BUG-1\n## Backlog\n- BUG-1\n")
-        r = checker(self.d)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("multiple places", r.stdout)
-
-    def test_two_active_milestones(self):
-        self.write("TASKS.md", "- [ ] **BUG-1** a\n- [ ] **BUG-2** b\n")
-        self.write("ROADMAP.md",
-                   "## A\nStatus: active\n### Scope\n- BUG-1\n## B\nStatus: active\n### Scope\n- BUG-2\n")
-        r = checker(self.d)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("more than one active", r.stdout)
-
-    def test_released_with_open_task(self):
-        self.write("TASKS.md", "- [ ] **BUG-1** a\n")
-        self.write("ROADMAP.md", "## A\nStatus: released\n### Scope\n- BUG-1\n")
-        self.assertEqual(checker(self.d).returncode, 1)
-
-    def test_scope_ignores_ids_mentioned_in_prose(self):
-        # a note like "- Note: depends on FEAT-2" is not FEAT-2 being in scope
-        self.write("TASKS.md", "- [ ] **BUG-3** a\n- [ ] **FEAT-2** b\n")
-        self.write("ROADMAP.md",
-                   "## A\nStatus: active\n### Scope\n- BUG-3\n- Note: depends on FEAT-2\n")
-        r = checker(self.d)
-        self.assertIn("0/1 done", r.stdout)
-        self.assertIn("UNSCHEDULED open tasks (1): FEAT-2", r.stdout)
-
-    def test_non_ascii_files(self):
-        self.write("TASKS.md", "- [ ] **BUG-1** café — bug\n")
-        self.write("ROADMAP.md", "## Lancement été\nStatus: active\n### Scope\n- BUG-1\n")
-        self.assertEqual(checker(self.d).returncode, 0)
 
 
 class TestTriage(Project):
@@ -194,66 +112,6 @@ class TestTriage(Project):
         self.assertEqual(before, git(self.d, "status", "--porcelain").stdout)
 
 
-class TestNextId(Project):
-    def test_bad_prefix_is_usage_error(self):
-        git(self.d, "init", "-q", "-b", "main")
-        self.assertEqual(next_id(self.d, "bug").returncode, 64)
-
-    def test_no_tasks_starts_at_one(self):
-        git(self.d, "init", "-q", "-b", "main")
-        git(self.d, "commit", "-q", "--allow-empty", "-m", "x")
-        self.assertEqual(next_id(self.d, "BUG").stdout.strip(), "BUG-1")
-
-    def test_uncommitted_line_counts(self):
-        git(self.d, "init", "-q", "-b", "main")
-        self.write("TASKS.md", "- [ ] **BUG-2** a\n")
-        self.assertEqual(next_id(self.d, "BUG").stdout.strip(), "BUG-3")
-
-    def test_numeric_not_text_order_and_prefix_boundary(self):
-        git(self.d, "init", "-q", "-b", "main")
-        self.write("TASKS.md", "- [ ] **BUG-9** a\n- [ ] **BUG-10** b\n- [ ] **DEBUG-50** c\n")
-        self.assertEqual(next_id(self.d, "BUG").stdout.strip(), "BUG-11")
-
-    def test_other_local_branch_counts(self):
-        git(self.d, "init", "-q", "-b", "main")
-        self.write("TASKS.md", "- [ ] **BUG-1** a\n")
-        git(self.d, "add", "TASKS.md")
-        git(self.d, "commit", "-qm", "x")
-        git(self.d, "switch", "-qc", "fix/BUG-5-y")
-        self.write("TASKS.md", "- [ ] **BUG-1** a\n- [ ] **BUG-5** b\n")
-        git(self.d, "commit", "-qam", "Log BUG-5")
-        git(self.d, "switch", "-q", "main")
-        self.assertEqual(next_id(self.d, "BUG").stdout.strip(), "BUG-6")
-
-    def test_remote_branch_counts(self):
-        work = self.clone_with_origin()
-        git(work, "switch", "-qc", "fix/BUG-7-z")
-        (work / "TASKS.md").write_text("- [ ] **BUG-1** a\n- [ ] **BUG-7** b\n", encoding="utf-8")
-        git(work, "commit", "-qam", "Log BUG-7")
-        git(work, "push", "-q", "origin", "fix/BUG-7-z")
-        git(work, "switch", "-q", "main")
-        git(work, "branch", "-qD", "fix/BUG-7-z")          # only origin/fix/BUG-7-z holds BUG-7 now
-        self.assertEqual(next_id(work, "BUG").stdout.strip(), "BUG-8")
-
-    def test_tasks_file_in_a_subdirectory(self):
-        git(self.d, "init", "-q", "-b", "main")
-        (self.d / "project").mkdir()
-        (self.d / "project" / "TASKS.md").write_text("- [ ] **OPS-4** a\n", encoding="utf-8")
-        self.assertEqual(next_id(self.d, "OPS").stdout.strip(), "OPS-5")
-
-    def test_leading_zero_is_decimal(self):
-        git(self.d, "init", "-q", "-b", "main")
-        self.write("TASKS.md", "- [ ] **BUG-08** a\n")
-        self.assertEqual(next_id(self.d, "BUG").stdout.strip(), "BUG-9")
-
-    def test_hostile_file_names_run_nothing(self):
-        git(self.d, "init", "-q", "-b", "main")
-        (self.d / "-e.*|TASKS.md").write_text("x\n", encoding="utf-8")
-        (self.d / r"\bBUG-[0-9]+\b").write_text("n[$(touch PWNED)]\n", encoding="utf-8")
-        self.assertEqual(next_id(self.d, "BUG").stdout.strip(), "BUG-1")
-        self.assertFalse((self.d / "PWNED").exists())
-
-
 class TestHooks(Project):
     def setUp(self):
         super().setUp()
@@ -302,6 +160,95 @@ class TestHooks(Project):
         git(self.work, "tag", "v0.1.0")
         self.assertEqual(try_git(self.work, "push", "-q", "origin", "v0.1.0").returncode, 0)
 
+    def stray(self):
+        """A commit on a task branch, with main checked out."""
+        git(self.work, "switch", "-qc", "fix/2-x", "--no-track", "origin/main")
+        (self.work / "new.txt").write_text("n\n")
+        git(self.work, "add", "new.txt")
+        git(self.work, "commit", "-qm", "y")
+        git(self.work, "switch", "-q", "main")
+
+    def assertMainRefuses(self, *args):
+        r = try_git(self.work, *args)
+        self.assertNotEqual(r.returncode, 0, args)
+        self.assertIn("Refused", r.stderr)
+        heads = git(self.work, "rev-parse", "main", "origin/main").stdout.split()
+        self.assertEqual(heads[0], heads[1])
+
+    def test_cherry_pick_onto_main_refused(self):
+        self.stray()
+        self.assertMainRefuses("cherry-pick", "fix/2-x")
+
+    def test_fast_forward_merge_of_a_branch_refused(self):
+        self.stray()
+        self.assertMainRefuses("merge", "fix/2-x")
+        git(self.work, "reset", "-q", "--merge")            # the documented clean-up
+        self.assertEqual(git(self.work, "status", "--porcelain").stdout, "")
+
+    def test_revert_on_main_refused(self):
+        self.assertMainRefuses("revert", "--no-edit", "HEAD")
+
+    def test_moving_main_with_branch_force_refused(self):
+        self.stray()
+        git(self.work, "switch", "-q", "--detach")
+        self.assertMainRefuses("branch", "-f", "main", "fix/2-x")
+
+    def test_stray_commits_can_be_moved_off_main(self):
+        # the documented repair must work with the hooks on
+        try_git(self.work, "commit", "--allow-empty", "-m", "stray", env={"ALLOW_MAIN": "1"})
+        git(self.work, "branch", "fix/2-x")
+        git(self.work, "reset", "-q", "--keep", "origin/main")
+        self.assertEqual(git(self.work, "rev-list", "--count", "main..fix/2-x").stdout.strip(), "1")
+
+    def test_rebase_of_a_task_branch_allowed(self):
+        self.stray()
+        git(self.work, "switch", "-q", "fix/2-x")
+        self.assertEqual(try_git(self.work, "rebase", "-q", "--force-rebase", "origin/main").returncode, 0)
+
+    def test_fork_can_pull_main_from_upstream(self):
+        up = self.d / "upstream.git"
+        git(self.d, "clone", "-q", "--bare", str(self.d / "origin.git"), str(up))
+        other = self.d / "other"
+        git(self.d, "clone", "-q", str(up), str(other))
+        git(other, "commit", "-q", "--allow-empty", "-m", "upstream work")
+        git(other, "push", "-q", "origin", "main")
+        git(self.work, "remote", "add", "upstream", str(up))
+        r = try_git(self.work, "pull", "-q", "--ff-only", "upstream", "main")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_default_branch_with_another_name_is_covered(self):
+        origin, work = self.d / "o2.git", self.d / "w2"
+        git(self.d, "init", "-q", "--bare", "-b", "trunk", str(origin))
+        git(self.d, "clone", "-q", str(origin), str(work))
+        git(work, "switch", "-qC", "trunk")
+        git(work, "commit", "-q", "--allow-empty", "-m", "x")
+        git(work, "push", "-q", "-u", "origin", "trunk")
+        git(work, "remote", "set-head", "origin", "trunk")
+        self.assertEqual(install_hooks(work).returncode, 0)
+        self.assertNotEqual(try_git(work, "commit", "--allow-empty", "-m", "y").returncode, 0)
+
+    def test_no_remote_can_merge_and_first_push_works(self):
+        work = self.d / "local"
+        git(self.d, "init", "-q", "-b", "main", str(work))
+        self.assertEqual(install_hooks(work).returncode, 0)
+        git(work, "commit", "-q", "--allow-empty", "-m", "x")
+        git(work, "switch", "-qc", "fix/2-x")
+        git(work, "commit", "-q", "--allow-empty", "-m", "y")
+        git(work, "switch", "-q", "main")
+        git(work, "merge", "-q", "--no-ff", "--no-edit", "fix/2-x")
+        git(self.d, "init", "-q", "--bare", "-b", "main", str(self.d / "empty.git"))
+        git(work, "remote", "add", "origin", str(self.d / "empty.git"))
+        r = try_git(work, "push", "-q", "-u", "origin", "main")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_hooks_of_older_versions_are_removed_but_not_foreign_ones(self):
+        hooks = self.work / ".git" / "hooks"
+        (hooks / "pre-commit").write_text("#!/bin/sh\n# dz-protect-main\nexit 1\n")
+        (hooks / "pre-merge-commit").write_text("#!/bin/sh\n# mine\n")
+        self.assertEqual(install_hooks(self.work).returncode, 0)
+        self.assertFalse((hooks / "pre-commit").exists())
+        self.assertTrue((hooks / "pre-merge-commit").exists())
+
     def test_foreign_hook_kept_unless_force(self):
         hook = self.work / ".git" / "hooks" / "pre-push"
         hook.write_text("#!/bin/sh\nexit 0\n")
@@ -331,6 +278,31 @@ class TestTriageAgainstOrigin(Project):
         install_hooks(work)
         self.assertIn("protect-main installed", triage(work).stdout)
 
+    def test_outdated_hooks_reported(self):
+        work = self.clone_with_origin()
+        (work / ".git" / "hooks" / "pre-commit").write_text("# dz-protect-main\n")
+        self.assertIn("protect-main OUTDATED", triage(work).stdout)
+
+    def test_remote_host_shown_without_credentials(self):
+        work = self.clone_with_origin()
+        for url in ("https://user:s3cr3t@git.example.com/a/b.git", "https://s3cr3t@git.example.com:8443/a/b.git",
+                    "git@git.example.com:a/b.git", "ssh://git@git.example.com:22/a/b.git"):
+            git(work, "remote", "set-url", "origin", url)
+            out = triage(work).stdout
+            self.assertIn("remote host: git.example.com ", out, url)
+            self.assertNotIn("s3cr3t", out)
+
+    def test_declared_tracker_and_legacy_file(self):
+        work = self.clone_with_origin()
+        self.assertIn("tasks: not declared", triage(work).stdout)
+        (work / "TASKS.md").write_text("- [ ] **BUG-1** a\n")
+        git(work, "add", "TASKS.md")
+        self.assertIn("a TASKS.md exists", triage(work).stdout)
+        (work / "CLAUDE.md").write_text("## Workflow\n- Tasks: gitlab\n")
+        out = triage(work).stdout
+        self.assertIn("tasks: gitlab", out)
+        self.assertNotIn("a TASKS.md exists", out)
+
     def test_merged_branch_counted_not_listed(self):
         work = self.clone_with_origin()
         git(work, "branch", "fix/BUG-1-done")             # at origin/main: merged
@@ -344,6 +316,16 @@ class TestTriageAgainstOrigin(Project):
             git(work, "switch", "-qc", f"fix/BUG-{i + 2}-x", "--no-track", "origin/main")
             git(work, "commit", "-q", "--allow-empty", "-m", "w")
         self.assertIn("!! 4 live branches", triage(work).stdout)
+
+
+
+class TestEvalFixtures(Project):
+    def test_every_eval_fixture_builds(self):
+        evals = json.loads((SCRIPTS.parent / "evals" / "evals.json").read_text(encoding="utf-8"))["evals"]
+        for name in [e["fixture"] for e in evals if "fixture" in e]:
+            r = run(["bash", str(SCRIPTS.parent / "evals" / "make_fixture.sh"), name, str(self.d / name)], self.d)
+            self.assertEqual(r.returncode, 0, name + r.stderr)
+            self.assertEqual(triage(Path(r.stdout.strip())).returncode, 0, name)
 
 
 if __name__ == "__main__":
