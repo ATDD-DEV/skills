@@ -1,9 +1,9 @@
 ---
 name: django-style-guide
-description: Tarek's house style for Django (and Wagtail) code — thin models and forms, business logic in a per-app services.py, thin views, and reusable template components (navbar, footer, product card, form fields…) split into partial files pulled in with {% include %}. Use this whenever writing or changing Django code — adding a model, form, view, feature, page or template — and whenever the user asks to refactor, clean up, restructure, "make it cleaner", slim down a fat model/view/form, move logic out of views, or split up a big template, even if they don't mention services or partials by name.
+description: ATDD-DEV house style for Django (and Wagtail) code — thin models and forms, business logic in a per-app services.py, thin views, and reusable template components (navbar, footer, product card, form fields…) split into partial files pulled in with {% include %}. Use this whenever writing or changing Django code — adding a model, form, view, feature, page or template — and whenever the user asks to refactor, clean up, restructure, "make it cleaner", slim down a fat model/view/form, move logic out of views, or split up a big template, even if they don't mention services or partials by name.
 ---
 
-# codingdz Django style
+# ATDD-DEV Django style
 
 Four rules, one goal: every file has one job, so each piece can be read, tested and
 reused on its own.

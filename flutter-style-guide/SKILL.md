@@ -1,9 +1,9 @@
 ---
 name: flutter-style-guide
-description: Tarek's house style for Flutter apps built with bloc/cubit. Pages show state and forward intents; cubits own every flow (confirm, act, report, move on) and reach the UI only through interfaces (PageUi with a page handle, feature navigation and dialog ports, flow ports), so flows are unit-tested with fakes and swapped per client. Also code style (file and build sizes, enums for server values, no `!` in pages, Future<void> not void async, logs that name the action and ids) and engineering practice (dependencies, security, translations and right-to-left, accessibility, performance, configuration, releases). Use it whenever writing, changing, reviewing or refactoring Flutter or Dart app code (a page, widget, cubit, bloc, dialog, bottom sheet, route, repository, model or test), setting up or auditing a Flutter app, or answering where logic, navigation, a dialog, a toast or a loader should go, even if the user doesn't mention a style guide.
+description: ATDD-DEV house style for Flutter apps built with bloc/cubit. Pages show state and forward intents; cubits own every flow (confirm, act, report, move on) and reach the UI only through interfaces (PageUi with a page handle, feature navigation and dialog ports, flow ports), so flows are unit-tested with fakes and swapped per client. Also code style (file and build sizes, enums for server values, no `!` in pages, Future<void> not void async, logs that name the action and ids) and engineering practice (dependencies, security, translations and right-to-left, accessibility, performance, configuration, releases). Use it whenever writing, changing, reviewing or refactoring Flutter or Dart app code (a page, widget, cubit, bloc, dialog, bottom sheet, route, repository, model or test), setting up or auditing a Flutter app, or answering where logic, navigation, a dialog, a toast or a loader should go, even if the user doesn't mention a style guide.
 ---
 
-# codingdz Flutter style
+# ATDD-DEV Flutter style
 
 One goal: **each flow lives in one place, is tested without widgets, and is replaced in one place.**
 A page shows state and forwards what the user does. A cubit decides what happens next. Everything
