@@ -1,0 +1,27 @@
+#!/bin/sh
+# dz-protect-main. Refuses any command that would put local main (or master, or the remote's default branch) on a
+# commit the remote does not have: commit, merge, cherry-pick, revert, rebase, reset, branch -f. Pulling is allowed.
+# A repository whose remote has no such branch is left alone. One-off override: ALLOW_MAIN=1 git ...
+[ "$1" = prepared ] || exit 0
+[ "${ALLOW_MAIN:-}" = 1 ] && exit 0
+default=
+while read -r _old new ref; do
+  case "$ref" in refs/heads/*) b=${ref#refs/heads/} ;; *) continue ;; esac
+  if [ -z "$default" ]; then
+    default=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null); default=${default#origin/}
+    default=${default:-main}
+  fi
+  case "$b" in main|master|"$default") ;; *) continue ;; esac
+  case "$new" in ref:*) continue ;; *[!0]*) ;; *) continue ;; esac          # a symbolic ref, or a deletion
+  known=0; ok=0
+  for r in $(git for-each-ref --format='%(refname)' "refs/remotes/*/$b"); do  # any remote: forks pull from upstream
+    known=1
+    git merge-base --is-ancestor "$new" "$r" 2>/dev/null && { ok=1; break; }
+  done
+  [ "$known" = 1 ] && [ "$ok" = 0 ] || continue
+  echo "Refused: '$b' is a copy of the remote's $b; nothing is committed or merged on it here." >&2
+  echo "Move to a task branch (your changes come along):  git switch -c <type>/<ID>-<short-name>" >&2
+  echo "If a merge left files staged that another branch already holds:  git reset --merge" >&2
+  exit 1
+done
+exit 0

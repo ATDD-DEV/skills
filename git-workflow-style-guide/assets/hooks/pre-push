@@ -1,15 +1,17 @@
 #!/bin/sh
-# dz-protect-main. Refuses a push that updates or deletes main, master or the remote's default
-# branch: it changes only through a pull request. Tags and other branches pass. One-off override: ALLOW_MAIN=1
+# dz-protect-main. Refuses a push that updates or deletes main, master or the remote's default branch: it changes only
+# through a pull or merge request. Tags, other branches and the very first push of main to an empty remote pass.
+# One-off override: ALLOW_MAIN=1 git push ...
 [ "${ALLOW_MAIN:-}" = 1 ] && exit 0
 d=$(git symbolic-ref --quiet --short "refs/remotes/$1/HEAD" 2>/dev/null); d=${d#"$1"/}
-while read -r _lref _lsha rref _rsha; do
+while read -r _lref _lsha rref rsha; do
   b=${rref#refs/heads/}
   [ "$b" = "$rref" ] && continue                               # a tag or another kind of ref
+  case "$rsha" in *[!0]*) ;; *) continue ;; esac               # the remote does not have this branch yet
   case "$b" in
     main|master|"$d")
-      echo "Refused: push to '$b'. It changes only through a pull request:" >&2
-      echo "  git push -u $1 HEAD && gh pr create --base $b" >&2
+      echo "Refused: push to '$b'. It changes only through a pull or merge request. Push your branch instead:" >&2
+      echo "  git push -u $1 HEAD" >&2
       exit 1 ;;
   esac
 done

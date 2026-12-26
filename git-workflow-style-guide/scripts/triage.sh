@@ -14,6 +14,17 @@ ref="$base"; git show-ref --verify --quiet "refs/remotes/origin/$base" && ref="o
 cur=$(git branch --show-current)
 [ -z "$cur" ] && cur="DETACHED@$(git rev-parse --short HEAD 2>/dev/null)"
 echo "== branch:  $cur   base: $ref"
+# host name only: a remote URL can carry a token
+url=$(git remote get-url origin 2>/dev/null)
+case "$url" in
+  "") host="(no remote)" ;;
+  *://*|*@*:*) host=$(printf '%s' "$url" | sed -E 's#^[a-z+]+://##; s#^[^/]*@##; s#[:/].*##') ;;
+  *) host="(local path)" ;;
+esac
+top=$(git rev-parse --show-toplevel)
+tracker=$(grep -hsiE '^[-*] *tasks:' "$top/CLAUDE.md" "$top/AGENTS.md" | head -1 | sed -E 's/^[-*] *[Tt]asks: *//' | cut -c1-120)
+echo "== remote host: $host   tasks: ${tracker:-not declared (SKILL.md, \"Where tasks live\")}"
+[ -z "$tracker" ] && [ -n "$(git ls-files -- '*TASKS.md' | head -1)" ] && echo "   a TASKS.md exists: references/moving-from-tasks-md.md"
 git rev-parse --verify HEAD >/dev/null 2>&1 || { echo "(no commits yet)"; git status -s; exit 0; }
 
 for s in MERGE_HEAD REBASE_HEAD CHERRY_PICK_HEAD; do
@@ -31,7 +42,8 @@ elif [ "$ref" = "origin/$base" ]; then echo "no local $base (fine: branch from o
 else echo "no origin/$base: a local-only repo (references/git.md, \"No remote\")"; fi
 
 hooks="$(git rev-parse --git-path hooks)"
-if grep -qs 'dz-protect-main' "$hooks/pre-commit"; then echo "hooks: protect-main installed"
+if grep -qs 'dz-protect-main' "$hooks/reference-transaction"; then echo "hooks: protect-main installed"
+elif grep -qs 'dz-protect-main' "$hooks/pre-commit"; then echo "hooks: protect-main OUTDATED, misses cherry-pick and fast-forward merges (offer: bash <skill-dir>/scripts/install_hooks.sh)"
 else echo "hooks: protect-main NOT installed (offer: bash <skill-dir>/scripts/install_hooks.sh)"; fi
 
 echo; echo "== working tree"
