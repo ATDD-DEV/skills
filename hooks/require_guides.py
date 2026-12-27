@@ -8,10 +8,14 @@ A project opts in with one line in its CLAUDE.md or AGENTS.md. Without the line,
 Then, once per session, the first action a guide covers is refused until Claude has loaded that guide. It makes Claude
 open the guide; it cannot make sure that every rule is followed.
 
-    python3 require_guides.py install      add the hook to your Claude settings (~/.claude/settings.json, with a backup)
-    python3 require_guides.py uninstall    take it out again
+    python3 require_guides.py install DIR      put the hook in a project, for everyone who clones it
+    python3 require_guides.py uninstall DIR    take it out again
 
-Called without an argument, it is the hook: it reads the event on stdin.
+Without DIR, it is for you alone, in all projects: ~/.claude/settings.json, with a backup. Called without any argument, it
+is the hook, and reads the event on stdin.
+
+In a project (.claude/hooks/) this file is a copy from ATDD-DEV/skills. Don't edit it there: change it in that repository,
+then copy it again with its install.sh.
 """
 import fnmatch
 import json
@@ -43,16 +47,22 @@ HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n.*?\n[ \t]*\2[ \t]*(?=
 CONFIG = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 STATE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "claude-style-guides"
 EVENTS = {
-    "PreToolUse": "Edit|Write|NotebookEdit|Bash",
+    "PreToolUse": "Edit|Write|NotebookEdit|Bash|PowerShell",
     "PostToolUse": "Skill|Read",
     "UserPromptExpansion": None,
-    "SessionStart": "clear",
+    "SessionStart": "startup|clear",
 }
-# What the settings run. "python3 <missing file>" ends with code 2, which Claude Code takes for a refusal, so a moved clone
+# What your own settings run. "python3 <missing file>" ends with code 2, which Claude Code takes for a refusal, so a moved clone
 # would block every action. This ends with code 1 instead: the action goes ahead and the user sees the message.
 # It needs -I: with -c alone, Python would import modules from the project that Claude works in.
 START = ("import os, runpy, sys; sys.argv = sys.argv[1:]; os.path.isfile(sys.argv[0]) or sys.exit("
          "'Style guides are not enforced: ' + sys.argv[0] + ' is missing'); runpy.run_path(sys.argv[0], run_name='__main__')")
+# What a project's settings run, on any computer: Python has another name on some, and a teammate may not have it at all.
+# Then nothing is refused, and one message at the start of the session says so. The text is for sh, or Git Bash on Windows.
+IN_PROJECT = ".claude/hooks/require_guides.py"
+SHARED = (f's="$CLAUDE_PROJECT_DIR/{IN_PROJECT}"; [ ! -f "$s" ] || for p in python3 python py; do '
+          '"$p" -I -c "import sys; sys.exit(sys.version_info < (3, 9))" >/dev/null 2>&1 && exec "$p" -I "$s"; done; ')
+OFF = """echo '{"systemMessage": "This project asks Claude to open its style guides, but the check is off: it needs Python 3.9 or later."}'"""
 
 
 # --- what the project asks for ---
@@ -153,7 +163,7 @@ def file_guides(command):
 def wanted(event):
     """The guides this action needs, as {guide: project}."""
     data, need = event.get("tool_input") or {}, {}
-    if event["tool_name"] == "Bash":
+    if event["tool_name"] in ("Bash", "PowerShell"):
         command = data.get("command", "")
         # A shell command can change files with no edit to refuse, so their guides are due at the commit. They are known from
         # the names in this session's commands. Asking Git instead would run programs that the project's own Git settings
@@ -248,11 +258,36 @@ def answer(event):
 # --- installing ---
 
 def is_ours(hook):
-    return any(str(part).endswith("require_guides.py") for part in [hook.get("command", ""), *(hook.get("args") or [])])
+    return any("require_guides.py" in str(part) for part in [hook.get("command", ""), *(hook.get("args") or [])])
 
 
-def change_settings(add):
-    path = (CONFIG / "settings.json").resolve()
+def entry_for(event, project):
+    if project:
+        return {"type": "command", "command": SHARED + (OFF if event == "SessionStart" else "exit 0"), "timeout": 15}
+    return {"type": "command", "command": "python3", "args": ["-I", "-c", START, str(Path(__file__).resolve())], "timeout": 15}
+
+
+def change_project(project, add):
+    if not (project / ".git").exists():
+        sys.exit(f"{project} is not the top folder of a Git project")
+    copy = project / IN_PROJECT
+    change_settings(add, project)
+    if add:
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        if not copy.exists() or not copy.samefile(__file__):
+            copy.write_bytes(Path(__file__).read_bytes())
+        guides = guides_of(project)
+        if not guides:
+            print("note: CLAUDE.md names no guides yet, so nothing is enforced. Add a line such as: - Style guides: django, task-to-merge")
+        for guide in guides:
+            if not (project / ".claude/skills" / (guide + SUFFIX) / "SKILL.md").is_file():
+                print(f"note: {guide}{SUFFIX} is not in .claude/skills, so it is not enforced for a teammate who doesn't have it")
+    else:
+        copy.unlink(missing_ok=True)
+
+
+def change_settings(add, project=None):
+    path = ((project / ".claude" if project else CONFIG) / "settings.json").resolve()
     text = path.read_text(encoding="utf-8") if path.exists() else "{}"
     try:
         settings = json.loads(text)
@@ -262,29 +297,30 @@ def change_settings(add):
     except (ValueError, AttributeError, KeyError, TypeError) as error:
         sys.exit(f"{path} is not in a form this script understands ({error!r}); nothing was changed")
     if add:
-        entry = {"type": "command", "command": "python3", "args": ["-I", "-c", START, str(Path(__file__).resolve())], "timeout": 15}
         for event, matcher in EVENTS.items():
-            kept.setdefault(event, []).append({**({"matcher": matcher} if matcher else {}), "hooks": [entry]})
+            kept.setdefault(event, []).append({**({"matcher": matcher} if matcher else {}), "hooks": [entry_for(event, project)]})
     settings["hooks"] = {event: groups for event, groups in kept.items() if groups}
     if not settings["hooks"]:
         del settings["hooks"]
     if settings == json.loads(text):
         return print(f"nothing to change in {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists():
+    if path.exists() and not project:  # a project has its Git history
         backup = path.with_name(f"{path.name}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
         shutil.copy2(path, backup)
         print(f"backup: {backup}")
     handle, new = tempfile.mkstemp(dir=path.parent, prefix=".settings-")
     with os.fdopen(handle, "w", encoding="utf-8") as f:
         f.write(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
-    os.chmod(new, path.stat().st_mode & 0o777 if path.exists() else 0o600)
+    os.chmod(new, path.stat().st_mode & 0o777 if path.exists() else 0o644 if project else 0o600)
     os.replace(new, path)
     print(f"{'added to' if add else 'removed from'} {path}. It applies to new Claude Code sessions.")
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] in (["install"], ["uninstall"]):
+    if sys.argv[1:2] in (["install"], ["uninstall"]) and len(sys.argv) == 3:
+        change_project(Path(sys.argv[2]).resolve(), sys.argv[1] == "install")
+    elif sys.argv[1:] in (["install"], ["uninstall"]):
         change_settings(sys.argv[1] == "install")
     elif sys.argv[1:]:
         sys.exit(__doc__)

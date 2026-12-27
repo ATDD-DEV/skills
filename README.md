@@ -52,21 +52,30 @@ ones apply. This line is often enough:
 - Style guides: django, task-to-merge
 ```
 
-To enforce it, add the hook to your own Claude settings, once per computer:
+To enforce it, put the hook in the project. Everyone who clones it then has it, with nothing to install:
+
+```bash
+./install.sh --project ~/my-project --hook task-to-merge-style-guide django-style-guide
+```
+
+That adds two files next to the copied skills, `.claude/hooks/require_guides.py` and `.claude/settings.json`. The first edit,
+commit or pull request that a guide covers is refused until Claude has loaded the guide, once per session. Later,
+`--project` updates the hook with the skills, and `--check` compares it.
+
+- It makes Claude open the guide. It can't make sure that every rule is followed.
+- **Start Claude Code in the project's top folder.** It doesn't read a project's settings from a folder above or below it.
+- It needs Python 3.9 or later. Without it nothing is blocked, and Claude Code says at the start that the check is off.
+- Claude Code asks each person once whether they trust the folder. The hook runs only after that.
+- Files changed by a shell command are checked at the commit, not before, and only if the command names them.
+
+To have it in every project that has the line, wherever you start Claude, add it to your own settings as well:
 
 ```bash
 python3 hooks/require_guides.py install       # keeps a backup; "uninstall" takes it out again
 ```
 
-In a project with that line, the first edit, commit or pull request that a guide covers is refused until Claude has loaded
-the guide, once per session. Projects without the line are not affected, and a guide that isn't installed never blocks.
-
-- It makes Claude open the guide. It can't make sure that every rule is followed.
-- Files changed by a shell command are checked at the commit, not before, and only if the command names them.
-- It needs Python 3.9 or later. Keep the clone: your settings point into it. If the script is missing, Claude Code shows a
-  hook error and goes on without the check.
-- Installed it before 27 December 2026? Pull and run `install` again: the older entry blocks every action if the script is
-  missing.
+Keep the clone: your settings point into it. If you installed it before 27 December 2026, pull and run `install` again, since
+the older entry blocks every action when the script is missing.
 
 ## Older skills
 

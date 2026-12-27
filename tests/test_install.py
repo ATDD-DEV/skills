@@ -211,6 +211,52 @@ class TestStops(Base):
         self.assertEqual(list((self.tmp / "elsewhere").iterdir()), [])
 
 
+class TestHook(Base):
+    def setUp(self):
+        super().setUp()
+        self.source = self.write(self.repo / "hooks/require_guides.py", (INSTALL.parent / "hooks/require_guides.py").read_text(encoding="utf-8"))
+        self.commit(self.repo)
+        self.write(self.project / "CLAUDE.md", "- Style guides: a\n")
+        self.script, self.settings = self.project / ".claude/hooks/require_guides.py", self.project / ".claude/settings.json"
+
+    def test_only_when_asked_and_then_kept_up_to_date(self):
+        self.to_project("a-style-guide")
+        self.assertFalse(self.script.exists() or self.settings.exists())
+        self.assertNotIn("the hook", self.to_project("--check"))
+        self.assertIn("MISSING   the hook", self.to_project("--check", "--hook", code=1))
+        self.assertIn("copied    the hook", self.to_project("--hook"))
+        self.assertEqual(self.script.read_bytes(), self.source.read_bytes())
+        self.assertIn("PreToolUse", self.settings.read_text())
+        self.assertIn("ok        the hook", self.to_project("--check"))
+        self.write(self.source, self.source.read_text(encoding="utf-8") + "# newer\n")
+        self.commit(self.repo)
+        self.assertIn("BEHIND    the hook", self.to_project("--check", code=1))
+        self.assertIn("updated   the hook", self.to_project())
+        self.assertEqual(self.script.read_bytes(), self.source.read_bytes())
+
+    def test_an_edited_hook_stops_everything(self):
+        self.to_project("--hook", "a-style-guide")
+        self.write(self.script, "mine\n")
+        self.assertIn("EDITED    the hook", self.to_project("--check", code=1))
+        self.assertIn("nothing was copied", self.to_project("b-style-guide", code=2))
+        self.assertEqual((self.script.read_text(), (self.copies / "b-style-guide").exists()), ("mine\n", False))
+
+    def test_windows_line_endings_are_not_an_edit(self):
+        self.to_project("--hook")
+        self.script.write_bytes(self.script.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertIn("ok        the hook", self.to_project("--check"))
+
+    def test_ignored_files_are_refused(self):
+        self.write(self.project / ".gitignore", ".claude/*\n!.claude/skills/\n")
+        self.assertIn("!.claude/hooks/", self.to_project("--hook", "a-style-guide", code=2))
+        self.assertFalse((self.project / ".claude").exists())
+        self.write(self.project / ".gitignore", ".claude/*\n!.claude/skills/\n!.claude/hooks/\n!.claude/settings.json\n")
+        self.to_project("--hook", "a-style-guide")
+
+    def test_needs_a_project(self):
+        self.run_it("--hook", code=2)
+
+
 class TestNotes(Base):
     def test_check_without_copies_is_not_a_pass(self):
         self.to_project("--check", code=2)
