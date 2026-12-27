@@ -7,7 +7,9 @@
 # For a team: copy skills into a project's .claude/skills, to commit there. A teammate gets them with the clone.
 #
 #   ./install.sh --project DIR SKILL...      Copy these skills, or bring their copies up to date.
-#   ./install.sh --project DIR               Bring every skill copied before up to date.
+#   ./install.sh --project DIR --hook [SKILL...]
+#                                            Also add the hook that makes Claude open the guides the project names.
+#   ./install.sh --project DIR               Bring every skill copied before up to date, and the hook.
 #   ./install.sh --project DIR --check       Only compare. Exit 1 when a copy is behind, edited or missing.
 #
 # A copy is the committed version in this clone, without evals/ and tests/. Its .copied-from file records which one.
@@ -88,6 +90,18 @@ note_personal() {
     echo "note      $1: on this computer Claude uses $dest/$1 instead, and it differs"
 }
 
+# The committed hook, in $stage. A copy that matches no committed version was edited in the project.
+hook_file=".claude/hooks/require_guides.py"
+hook_hash() { LC_ALL=C tr -d '\r' < "$1" | git -C "$repo" hash-object --stdin; }
+hook_state() {
+  local copy="$project/$hook_file" now
+  [ -f "$copy" ] || { echo absent; return; }
+  now="$(hook_hash "$copy")"
+  if [ "$now" = "$(hook_hash "$stage/require_guides.py")" ]; then echo current
+  elif git -C "$repo" rev-list --objects HEAD -- hooks/require_guides.py | grep -q "^$now "; then echo behind
+  else echo edited; fi
+}
+
 project_skills() {
   local name bad=0 state n
   [ -d "$project" ] || die "no such folder: $project"
@@ -104,7 +118,7 @@ project_skills() {
     for name in "$skills"/*/; do
       if [ -f "$name/.copied-from" ]; then set -- "$@" "$(basename "$name")"; fi
     done
-    [ $# -gt 0 ] || die "no skill was copied into this project yet. Name the ones it needs:$(git -C "$repo" ls-tree -d --name-only HEAD |
+    [ $# -gt 0 ] || [ $hook -eq 1 ] || [ -f "$project/$hook_file" ] || die "no skill was copied into this project yet. Name the ones it needs:$(git -C "$repo" ls-tree -d --name-only HEAD |
       while read -r name; do git -C "$repo" cat-file -e "HEAD:$name/SKILL.md" 2>/dev/null && printf ' %s' "$name"; done; true)"
   fi
 
@@ -114,6 +128,16 @@ project_skills() {
     case "$name" in ''|*[!A-Za-z0-9_-]*) die "not a skill name: $name" ;; esac
     stage_skill "$name" || [ -e "$skills/$name" ] || die "this clone has no skill called $name"
   done
+
+  local hooked=""
+  if [ -e "$project/$hook_file" ] || [ -L "$project/$hook_file" ]; then hook=1; fi
+  if [ $hook -eq 1 ]; then
+    for name in .claude/hooks .claude/settings.json "$hook_file"; do
+      [ ! -L "$project/$name" ] || die "$name is a link in this project: it would not reach the team"
+    done
+    git -C "$repo" show HEAD:hooks/require_guides.py > "$stage/require_guides.py" 2>/dev/null || die "this clone has no hook"
+    hooked="$(hook_state)"
+  fi
 
   n="$(git -C "$repo" rev-list --count 'HEAD..@{upstream}' 2>/dev/null || echo 0)"
   [ "$n" = 0 ] || echo "note      this clone is $n commit(s) behind. For the latest skills: git -C '$repo' pull"
@@ -125,6 +149,13 @@ project_skills() {
       state="$(state_of "$name")"; explain "$name" "$state"; note_personal "$name"
       [ "$state" = current ] || bad=1
     done
+    case "$hooked" in
+      '') ;;
+      current) echo "ok        the hook" ;;
+      absent) echo "MISSING   the hook: not in this project"; bad=1 ;;
+      behind) echo "BEHIND    the hook: a newer version exists"; bad=1 ;;
+      edited) echo "EDITED    the hook, or newer than this clone: $hook_file"; bad=1 ;;
+    esac
     exit $bad
   fi
 
@@ -133,17 +164,22 @@ project_skills() {
     state="$(state_of "$name")"
     case "$state" in absent|behind|current) ;; *) explain "$name" "$state" >&2; bad=1 ;; esac
   done
+  if [ "$hooked" = edited ]; then
+    echo "EDITED    the hook: $hook_file is no version this clone knows. Update the clone, or move the change to the skills repository" >&2; bad=1
+  fi
   [ $bad -eq 0 ] || die "nothing was copied"
+  if [ $hook -eq 1 ]; then command -v python3 >/dev/null || die "the hook needs python3 to set it up. Nothing was copied"; fi
   local ignored
-  ignored="$(for name in "$@"; do (cd "$stage" && find "$name" ! -type d; echo "$name/.copied-from") | sed 's#^#.claude/skills/#'; done |
+  ignored="$({ for name in "$@"; do (cd "$stage" && find "$name" ! -type d; echo "$name/.copied-from") | sed 's#^#.claude/skills/#'; done
+    [ $hook -eq 0 ] || printf '%s\n' "$hook_file" .claude/settings.json; } |
     git -C "$project" check-ignore --stdin || true)"
   if [ -n "$ignored" ]; then
     printf '%s\n' "$ignored" | head -3 | git -C "$project" check-ignore -v --stdin >&2 || true
     die "the project's Git ignores these files, so the team would not get them. Nothing was copied.
-       If the rule is '.claude/', write '.claude/*' and '!.claude/skills/' in its place"
+       If the rule is '.claude/', write these lines in its place: .claude/*  !.claude/skills/  !.claude/hooks/  !.claude/settings.json"
   fi
 
-  mkdir -p "$skills"
+  [ $# -eq 0 ] || mkdir -p "$skills"
   for name in "$@"; do
     state="$(state_of "$name")"
     [ -z "$(git -C "$repo" status --porcelain -- "$name")" ] || echo "note      $name has uncommitted changes in this clone; they are not copied"
@@ -159,18 +195,23 @@ project_skills() {
     if [ "$state" = absent ]; then echo "copied    $name"; else echo "updated   $name"; fi
     note_personal "$name"
   done
-  if [ -n "$(git -C "$project" status --porcelain -- .claude/skills)" ]; then
-    echo "Not committed. Review .claude/skills in $project, then commit it: everyone who can read the project will see it."
+  if [ $hook -eq 1 ]; then
+    python3 -I "$stage/require_guides.py" install "$project" || die "the hook was not added"
+    if [ "$hooked" = current ]; then echo "ok        the hook"; elif [ "$hooked" = absent ]; then echo "copied    the hook"; else echo "updated   the hook"; fi
+  fi
+  if [ -n "$(git -C "$project" status --porcelain -- .claude)" ]; then
+    echo "Not committed. Review .claude in $project, then commit it: everyone who can read the project will see it."
   fi
 }
 
-force=0; check=0; project=""
+force=0; check=0; hook=0; project=""
 count=$#
 while [ "$count" -gt 0 ]; do
   arg="$1"; shift; count=$((count - 1))
   case "$arg" in
     --force) force=1 ;;
     --check) check=1 ;;
+    --hook) hook=1 ;;
     --project) [ "$count" -gt 0 ] || die "--project needs the project's folder"; project="$1"; shift; count=$((count - 1))
       [ -n "$project" ] || die "--project needs the project's folder" ;;
     -h|--help) sed -n '2,/^set -eu/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
@@ -183,7 +224,7 @@ if [ -n "$project" ]; then
   [ $force -eq 0 ] || die "--force does not work with --project: move or delete the folder in the project yourself"
   project_skills "$@"
 else
-  [ $check -eq 0 ] || die "--check goes with --project DIR"
+  [ $check -eq 0 ] && [ $hook -eq 0 ] || die "--check and --hook go with --project DIR"
   [ $# -eq 0 ] || die "to copy only some skills, add --project DIR"
   link_all
 fi
