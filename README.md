@@ -62,7 +62,7 @@ In a project with that line, the first edit, commit or pull request that a guide
 the guide, once per session. Projects without the line are not affected, and a guide that isn't installed never blocks.
 
 - It makes Claude open the guide. It can't make sure that every rule is followed.
-- Files changed by a shell command are checked at the commit, not before.
+- Files changed by a shell command are checked at the commit, not before, and only if the command names them.
 - It needs Python 3.9 or later. Keep the clone: your settings point into it.
 
 ## Older skills
