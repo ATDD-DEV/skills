@@ -1,6 +1,7 @@
 # ATDD-DEV skills
 
-Claude Code skills for how ATDD-DEV writes Django code, and how work moves from task to release.
+Suggested ways of doing things at ATDD-DEV, so our work feels like it comes from one team. Use the guides that help you,
+and if you know a better way, suggest it here so everyone benefits. They are Claude Code skills, so Claude can use them too.
 
 | Skill | What it does for you |
 |---|---|
@@ -52,7 +53,7 @@ ones apply. This line is often enough:
 - Style guides: django, task-workflow
 ```
 
-To enforce it, put the hook in the project. Everyone who clones it then has it, with nothing to install:
+To make sure Claude opens them, put the hook in the project. Everyone who clones it then has it, with nothing to install:
 
 ```bash
 ./install.sh --project ~/my-project --hook task-workflow-style-guide django-style-guide
