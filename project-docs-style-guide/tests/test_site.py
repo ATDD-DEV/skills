@@ -44,6 +44,13 @@ class TestScaffold(Base):
             if p.is_file():
                 self.assertIsNone(re.search(r"__[A-Z_]+__", p.read_text(errors="ignore")), p)
 
+    def test_git_ignores_what_vitepress_makes(self):
+        self.scaffold(*URL)
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        made = [f"docs/{g}_guide/.vitepress/cache/deps/vue.js" for g in ("user", "developer")] + ["docs/build/user_guide/index.html", "docs/node_modules/x.js"]
+        out = subprocess.run(["git", "check-ignore", *made], cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(out.stdout.split(), made)
+
     def test_leaves_existing_docs_alone(self):
         (self.site / "ops").mkdir(parents=True)
         (self.site / "notes.md").write_text("old\n")

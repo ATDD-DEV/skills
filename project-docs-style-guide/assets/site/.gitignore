@@ -1,5 +1,5 @@
 node_modules/
 /build/
-.vitepress/cache/
+**/.vitepress/cache/
 /*.zip
 /deploy/htaccess-internal
