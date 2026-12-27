@@ -174,33 +174,87 @@ class TestPages(Base):
         self.assertIn("0 error(s), 1 warning(s)", out)
 
 
-class TestDocusaurus(Base):
-    I18N = "docs/i18n/ar/docusaurus-plugin-content-docs/current/"
+class TestLinks(Base):
+    def links(self, body, name="docs/index.md"):
+        self.page("docs/deploy.md", "[]")
+        self.write("docs/img/a (1).png", "x")
+        self.page(name, "[]", body); self.commit()
+        out = subprocess.run([sys.executable, str(CHECK), "docs", "--links"], cwd=self.repo, capture_output=True, text=True, env=ENV)
+        found = [line.split(": ", 1)[1] for line in out.stdout.splitlines() if "broken-link" in line]
+        self.assertEqual(out.returncode, 1 if found else 0, out.stdout + out.stderr)
+        return found
+
+    def test_good_links(self):
+        self.assertEqual(self.links("""
+[a](deploy.md) [b](./deploy.md#step-2) [c](<img/a (1).png>) ![d](img/a%20(1).png "A title") [e](../app/orders.py) [f](/docs/deploy.md)
+[g](https://example.com/x.md) [h](mailto:a@example.com) [i](#here) [j](../../issues/12) [k](//cdn.example.com/x) [l](../app/) [m]({{ url }})
+
+[ref]: deploy.md "Deploy"
+[^1]: a footnote, not a link
+"""), [])
+
+    def test_broken_links(self):
+        self.assertEqual(self.links("[a](gone.md#x)\n![b](img/gone.png)\n[c](/gone.md)\n[d](deploy)\n\n[ref]: old/gone.md\n"),
+                         ["gone.md#x", "img/gone.png", "/gone.md", "deploy", "old/gone.md"])
+
+    def test_code_and_comments_are_not_links(self):
+        self.assertEqual(self.links("`[a](gone.md)`\n<!-- [b](gone.md) -->\n```md\n[c](gone.md)\n```\n"), [])
+
+    def test_a_full_check_reports_them_too(self):
+        self.page("docs/index.md", "[]", "[a](gone.md)"); self.commit()
+        self.assertIn("broken-link    docs/index.md: gone.md", self.check(code=1))
+
+
+class TestVitePress(Base):
+    GUIDE = "docs/user_guide/"
 
     def setUp(self):
         super().setUp()
-        self.write("docs/docusaurus.config.ts", "export default {};\n")
-        self.page("docs/guide/index.md", "[]")
+        self.menu("/", "/orders")
+        self.page(self.GUIDE + "index.md", "[]")
+        self.page(self.GUIDE + "orders.md", "[]")
+
+    def menu(self, *links, extra=""):
+        items = ", ".join(f"{{text: 'x', link: '{link}'}}" for link in links)
+        self.write(self.GUIDE + ".vitepress/config.ts", f"export default {{\n  sidebar: [{items}],\n{extra}}};\n")
+
+    def test_links_as_vitepress_reads_them(self):
+        self.write(self.GUIDE + "public/logo.svg", "x")
+        self.page(self.GUIDE + "db/index.md", "[]", "[a](/orders) [b](../orders.html) [c](../orders) [d](/logo.svg) [e](/) [f](/db/) [g](./)")
+        self.menu("/", "/orders", "/db/"); self.commit()
+        self.assertIn("0 error(s), 0 warning(s)", self.check())
+        self.page(self.GUIDE + "index.md", "[]", "[a](/gone) [b](gone.html) [c](/docs/user_guide/orders.md)"); self.commit()
+        self.assertIn("3 error(s)", self.check(code=1))
+
+    def test_menu(self):
+        self.page(self.GUIDE + "refunds.md", "[]")
+        self.menu("/", "/orders", "/gone", extra="  // {link: '/refunds'}\n"); self.commit()
+        out = self.check(code=1)
+        self.assertIn("broken-link    docs/user_guide: the menu's /gone", out)
+        self.assertIn("not-in-menu    docs/user_guide/refunds.md", out)
+        self.write(self.GUIDE + ".vitepress/config.ts", "export default {sidebar: generated()};\n"); self.commit()
+        self.assertIn("0 error(s), 0 warning(s)", self.check())
 
     def test_translations(self):
-        self.page("docs/guide/orders.md", "[]")
-        self.page(self.I18N + "index.md", "[]", extra="reviewed: false\n")
-        self.page(self.I18N + "gone.md", "[]"); self.commit()
-        self.page("docs/guide/index.md", "[]", "Changed."); self.commit()
+        self.menu("/", "/orders", "/ar/", "/ar/gone", extra="  translations: {ar: {name: 'x'}},\n")
+        self.page(self.GUIDE + "ar/index.md", "[]", extra="reviewed: false\n")
+        self.page(self.GUIDE + "ar/gone.md", "[]"); self.commit()
+        self.page(self.GUIDE + "index.md", "[]", "Changed."); self.commit()
         out = self.check(code=1)
-        self.assertIn(f"orphan         {self.I18N}gone.md", out)
-        self.assertIn(f"outdated       {self.I18N}index.md: guide/index.md changed after it", out)
-        self.assertIn("untranslated   ar: 1 guide page(s): orders.md", out)
-        self.assertIn("unreviewed     ar: 1 draft translation(s): guide/index.md", out)
+        self.assertIn("orphan         docs/user_guide/ar/gone.md: no English page docs/user_guide/gone.md", out)
+        self.assertIn("outdated       docs/user_guide/ar/index.md: docs/user_guide/index.md changed after it", out)
+        self.assertIn("untranslated   ar: 1 page(s) of docs/user_guide: orders.md", out)
+        self.assertIn("unreviewed     ar: 1 draft translation(s): ar/index.md", out)
 
-    def test_site_made_by_hand_with_a_docs_folder(self):
-        self.page("docs/docs/intro.md"); self.commit()
+    def test_a_short_folder_name_is_not_a_language(self):
+        self.page(self.GUIDE + "db/tables.md", "[]")
+        self.menu("/", "/orders", "/db/tables"); self.commit()
+        self.assertIn("0 translated locale(s): 0 error(s), 0 warning(s)", self.check())
+
+    def test_pages_beside_the_guides_are_checked_too(self):
+        self.page("docs/ops/deploy.md"); self.commit()
         self.write("app/orders.py", "x = 2\n"); self.commit()
-        self.assertIn("stale          docs/docs/intro.md", self.check())
-
-    def test_site_with_other_folder_names_is_refused_not_passed(self):
-        (self.repo / "docs/guide/index.md").rename(self.repo / "docs/intro.md"); self.commit()
-        self.assertIn("no Markdown pages found", self.check(code=2))
+        self.assertIn("stale          docs/ops/deploy.md", self.check())
 
 
 if __name__ == "__main__":

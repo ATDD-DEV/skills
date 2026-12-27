@@ -1,7 +1,7 @@
-# GitHub Pages for the docs site in docs/. scaffold.py --github-pages copies this to
+# GitHub Pages for the user guide in docs/. scaffold.py --github-pages copies this to
 # .github/workflows/docs.yml. Then: repository Settings -> Pages -> Source: "GitHub Actions".
 # A Pages site is public even when the repository is private (except on Enterprise with
-# private Pages), so this builds the public site: developer docs are left out.
+# private Pages), so only the user guide is published. The developer guide is built to check its links, and stays here.
 name: Docs
 
 on:
@@ -34,12 +34,11 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: docs/package-lock.json
-      - run: npm ci
-      - run: npm run build
+      - run: make build
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'
         with:
-          path: docs/build
+          path: docs/build/user_guide
 
   deploy:
     if: github.event_name != 'pull_request'

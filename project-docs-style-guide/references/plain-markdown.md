@@ -18,11 +18,11 @@ List its sources in a comment, since front matter would show at the top on some 
 ```
 docs/
 ├── index.md             what is here, one line per page
-├── guide/               for the people who use it (only if there are any)
-└── dev/                 for the people who change it
+├── user_guide/          for the people who use it (only if there are any)
+└── developer_guide/     for the people who change it
 ```
 
-- Links are relative (`[Deploy](../dev/deployment.md)`), so they work on the code host, in an editor, and on every branch.
+- Links are relative (`[Deploy](../developer_guide/deployment.md)`), so they work on the code host, in an editor, and on every branch.
 - Diagrams as Mermaid code blocks: GitHub and GitLab draw them, and they show up in reviews. Check that yours does.
 - One page per question. A folder with one page in it is a page.
 - The folder is as public as the repository. Internal pages in a public repository are public.
@@ -33,13 +33,14 @@ docs/
 python3 <skill-dir>/scripts/check_docs.py docs README.md
 ```
 
-It does not check links. Follow the ones you wrote or moved.
+It finds links and images that lead to no file. It does not open web addresses or check the `#heading` part of a link: follow
+those yourself. After moving or renaming pages, `--links` checks only the links, in every folder you name.
 
 To run it in CI, copy the script into the project, fetch the full history (`fetch-depth: 0` on GitHub, `GIT_DEPTH: 0`
 on GitLab, `clone: depth: full` on Bitbucket), and start without `--strict`, so warnings don't block people while the first
 pages are still missing their sources.
 
-## Another tool (MkDocs, Sphinx, VitePress, a wiki)
+## Another tool (MkDocs, Sphinx, Docusaurus, a wiki)
 
 - `check_docs.py` works on any folder of `.md` files: pass that folder. It does not read reStructuredText.
 - Tools with front matter usually ignore keys they don't know, but some are strict. Build once after adding `sources:`, and

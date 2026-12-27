@@ -21,8 +21,13 @@ docs-after-code-change)
 write-from-code) commit "Shop"; g push -q -u origin main ;;
 publish-with-internal-docs)
   python3 "$here/scripts/scaffold.py" "$W" --title Shop --url https://docs.example.com >/dev/null
-  w docs/dev/servers.md $'---\ntitle: Servers\nsources: []\n---\n\nThe database runs on db1.internal. The backup server is reached over the VPN.'
+  w docs/developer_guide/servers.md $'---\ntitle: Servers\nsources: []\n---\n\nThe database runs on db1.internal. The backup server is reached over the VPN.'
   commit "Shop with a docs site"; g push -q -u origin main ;;
+docs-folder-in-use)
+  w docs/api.md $'# API\n\nSee [deploy](ops/deploy.md).'
+  w docs/ops/deploy.md $'# Deploy\n\nRun `make deploy`.'
+  w Dockerfile $'FROM python:3.13\nCOPY . .'
+  commit "Shop with loose docs"; g push -q -u origin main ;;
 *) echo "unknown fixture: $name" >&2; exit 64 ;;
 esac
 echo "$W"

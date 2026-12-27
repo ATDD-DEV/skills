@@ -9,6 +9,7 @@
 6. Reference tables built from code
 7. Screenshots
 8. Style
+9. Running the commands you document
 
 ## 1. Page types
 
@@ -27,8 +28,8 @@ Before writing, one table, then wait for a yes:
 
 | Page | Audience | Type | Sources | Open questions |
 | --- | --- | --- | --- | --- |
-| `dev/getting-started.md` | dev | how-to | `requirements/*.txt`, `.env.example`, `Makefile` | Which database version does production run? |
-| `guide/orders/refund.md` | user | task | `apps/orders/views.py`, `apps/orders/templates/orders/detail.html`, `locale/*/LC_MESSAGES/django.po` | Can a shop manager refund, or only the owner? |
+| `developer_guide/getting-started.md` | dev | how-to | `requirements/*.txt`, `.env.example`, `Makefile` | Which database version does production run? |
+| `user_guide/orders/refund.md` | user | task | `apps/orders/views.py`, `apps/orders/templates/orders/detail.html`, `locale/*/LC_MESSAGES/django.po` | Can a shop manager refund, or only the owner? |
 
 Also say what you will **not** document and why (generated code, a feature behind a flag that's
 off, an admin screen only the developer uses). Start small: the pages a new developer or a new user
@@ -39,22 +40,22 @@ needs in their first hour, then grow with the code.
 | Page | Contents | Usual sources |
 | --- | --- | --- |
 | `index.md` Overview | what the project does, for whom, the stack with versions, a map of the top-level folders (one line each), links | `README`, dependency files, top-level tree |
-| `getting-started.md` | prerequisites with versions, clone, environment file, database, run, run the tests: every command run by you, or marked "not run" | dependency files, `.env.example`, `Makefile`, `manage.py`, `pubspec.yaml`, CI config |
-| `architecture.md` | one Mermaid diagram of the parts; what each app or feature module owns; one or two key flows end to end; where new code goes | app/feature folders, `urls.py` or router, `services.py` or cubits |
+| `getting-started.md` | prerequisites with versions, clone, environment file, database, run, run the tests: every command run by you (section 9), or marked "not run" | dependency files, `.env.example`, `Makefile`, `manage.py`, `pubspec.yaml`, CI config |
+| `architecture.md` | one diagram of the parts; what each app or feature module owns; one or two key flows end to end; where new code goes | app/feature folders, `urls.py` or router, `services.py` or cubits |
 | `configuration.md` | every setting and environment variable: name, required, default, what it does, where it is read (`path:line`) | settings files, `.env.example`, `AppConfig`/flavors |
 | `deployment.md` | the runbook: build, upload, migrate, restart, verify, roll back | deploy scripts, CI, host notes |
 | `operations.md` | scheduled jobs, logs, backups and restore, health checks, common errors and their fix | crontab, management commands, logging config |
 | `conventions.md` | a link to the house style the project follows and to where its tasks live; only what this project does differently | style guide, `CLAUDE.md` |
 | `decisions/*.md` | one short record per decision: context, decision, consequences, date | the user's answers, commit messages, PR descriptions; never an invented rationale |
 
-Skip what doesn't apply. Grow with folders (`dev/apps/orders.md`) only when a page passes about 300 lines.
+Skip what doesn't apply. Grow with folders (`developer_guide/apps/orders.md`) only when a page passes about 300 lines.
 
 ## 4. User guide: the default set
 
 - `index.md`: what the application is for, who uses it, the first three tasks to read.
 - `getting-started.md`: signing in, the first screen, finding your way (menus, search, language).
 - **One task page per thing a user does**, grouped in folders that follow the application's own menu
-  (`guide/orders/`, `guide/catalogue/`), so the guide's structure matches what users see.
+  (`user_guide/orders/`, `user_guide/catalogue/`), so the guide's structure matches what users see.
 - `roles.md` when the application has roles: who can do what (from permission checks and groups).
 - `troubleshooting.md`: the error messages users actually see (from form validation and message
   strings), what each means and what to do.
@@ -67,7 +68,6 @@ A task page:
 ```md
 ---
 title: Refund an order
-sidebar_position: 3
 sources:
   - apps/orders/views.py
   - apps/orders/templates/orders/detail.html
@@ -128,7 +128,7 @@ call that works, the order of calls, limits, and what each error means to the ca
 A hand-typed list of 40 settings is wrong within a month. For reference pages:
 
 - Build the table by reading or grepping the code, and put the command used in a comment at the top
-  (`<!-- Built from: grep -rn "env(" core/settings/ -->`; in Docusaurus `{/* ... */}`), so the next
+  (`<!-- Built from: grep -rn "env(" core/settings/ -->`), so the next
   update repeats it.
 - Give each row its `path:line`, so a reader can check it and `check_docs.py` can catch a moved file.
 - List the files read in `sources:`; a new setting then makes the page stale.
@@ -139,7 +139,7 @@ Optional. The steps must work without them. When the user wants them:
 
 - Capture the **running application** (the Playwright browser tools, or ask the user), with demo
   data, never real customer data. Crop to the part the step is about.
-- One per task at most, unless a screen is confusing. Save next to the page (`guide/orders/img/refund.png`),
+- One per task at most, unless a screen is confusing. Save next to the page (`user_guide/orders/img/refund.png`),
   link it relatively, with alt text that says what it shows.
 - Arabic UI is mirrored: take Arabic screenshots for the Arabic guide, or none.
 - Add the template or screen the picture shows to `sources:`, so a UI change makes the page stale.
@@ -152,3 +152,14 @@ Optional. The steps must work without them. When the user wants them:
 - One word per thing, everywhere. If the application says "client", the guide never says "customer".
 - Headings are goals or nouns, not questions. Titles of task pages are verbs: "Refund an order".
 - Say the limits: what the feature does not do is often what the user came to find out.
+
+## 9. Running the commands you document
+
+A setup page is only true if somebody followed it. Following it often finds a real fault in the project too.
+
+- **Say first what you will run and why.** The user sees containers and databases start for "just documentation".
+- **Work in a throwaway copy**, never in the user's checkout, database or containers: `git worktree` or `git archive` into a
+  temporary folder, its own database name, its own ports. Remove what you started, and only that.
+- Follow the page literally, from nothing, in its order. The first run is the one a new developer gets.
+- **Never run** a command that reaches production, sends messages or spends money. Mark it "not run" on the page.
+- A fault you find is reported to the user, not hidden behind an extra step. The page may describe the way around it.
