@@ -1,6 +1,6 @@
 ---
 name: django-style-guide
-description: ATDD-DEV house style for Django (and Wagtail) code — thin models and forms, business logic in a per-app services.py, thin views, and reusable template components (navbar, footer, product card, form fields…) split into partial files pulled in with {% include %}. Use this whenever writing or changing Django code — adding a model, form, view, feature, page or template — and whenever the user asks to refactor, clean up, restructure, "make it cleaner", slim down a fat model/view/form, move logic out of views, or split up a big template, even if they don't mention services or partials by name.
+description: ATDD-DEV house style for Django code — thin models and forms, business logic in a per-app services.py, thin views, and reusable template components (navbar, footer, product card, form fields…) split into partial files pulled in with {% include %}. Use this whenever writing or changing Django code — adding a model, form, view, feature, page or template — and whenever the user asks to refactor, clean up, restructure, "make it cleaner", slim down a fat model/view/form, move logic out of views, or split up a big template, even if they don't mention services or partials by name.
 ---
 
 # ATDD-DEV Django style
@@ -67,9 +67,6 @@ them one-liners-ish; if a query needs real decisions, it's a service.
 Signals: avoid them for business logic. A service that calls the next step explicitly is
 easier to follow than a `post_save` receiver that fires from anywhere.
 
-Wagtail `Page` models are models too: fields, panels, `template`, and a short
-`get_context` that calls services for anything non-trivial.
-
 ## 2. Forms: validate input, don't run the business
 
 A form declares fields, widgets, labels and error messages, and validates the **shape**
@@ -115,13 +112,13 @@ A view should read top to bottom in a few lines:
 
 ```python
 @require_POST
-def submit(request, page_id):
-    page = get_object_or_404(ProductPage.objects.live(), pk=page_id)
-    form = OrderForm(request.POST, product=page.product)
+def submit(request, product_id):
+    product = get_object_or_404(Product.objects.available(), pk=product_id)
+    form = OrderForm(request.POST, product=product)
     if form.is_valid():
         try:
             order = services.place_order(
-                product=page.product,
+                product=product,
                 data=form.cleaned_data,
                 ip=client_ip(request),
                 user_agent=request.headers.get("User-Agent", ""),
@@ -130,7 +127,7 @@ def submit(request, page_id):
             form.add_error(None, str(exc))
         else:
             return redirect("order:thanks", order.number)
-    return render(request, "order/order_form_page.html", {"form": form, "page": page})
+    return render(request, "order/order_form_page.html", {"form": form, "product": product})
 ```
 
 HTTP-only concerns stay in the view: sessions, cookies, htmx headers, redirects,
@@ -170,10 +167,10 @@ Including components:
 ```
 
 - Pass what the component needs with `with`, and name its inputs in a comment at the top
-  of the partial (`{# expects: product (ProductPage) #}`), so the partial is usable
+  of the partial (`{# expects: product (Product) #}`), so the partial is usable
   without reading its callers. Add `only` when the component should not see the parent
   context — good for cards rendered in loops.
-- A partial loads its own template tag libraries (`{% load wagtailcore_tags %}`); it
+- A partial loads its own template tag libraries (`{% load humanize %}`); it
   doesn't rely on the parent having loaded them.
 - Components don't query the database. If a component shown on every page needs data
   (cart count, categories in the nav), provide it through a context processor or an
@@ -203,8 +200,8 @@ rules, move things in small, behavior-preserving steps:
 1. **Run the existing tests first** (`python manage.py test` or `pytest`) so you know the baseline.
 2. **Move, don't rewrite.** Lift logic into the service as-is, then call it from the old
    place. Behavior, error messages, and translations (`_()` strings) stay identical.
-3. **Update every caller** — views, admin actions, `wagtail_hooks.py`, tasks, management
-   commands, tests. `grep` for the old name.
+3. **Update every caller** — views, admin actions, tasks, management commands,
+   tests. `grep` for the old name.
 4. **No schema changes.** Moving methods doesn't need a migration; if
    `makemigrations --check` shows one, something other than a move happened.
 5. For templates, check every page that rendered the old markup still renders the same

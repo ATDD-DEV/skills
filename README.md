@@ -4,7 +4,7 @@ Claude Code skills for how ATDD-DEV writes Django and Flutter code, and how work
 
 | Skill | What it does for you |
 |---|---|
-| [`django-style-guide`](django-style-guide/SKILL.md) | Keeps Django and Wagtail code clean and easy to change, with each kind of code in its own place |
+| [`django-style-guide`](django-style-guide/SKILL.md) | Keeps Django code clean and easy to change, with each kind of code in its own place |
 | [`flutter-style-guide`](flutter-style-guide/SKILL.md) | Keeps Flutter apps easy to test and change, by separating what the screen shows from what the app does |
 | [`issue-report-style-guide`](issue-report-style-guide/SKILL.md) | Helps you write bug reports and tasks that someone else can understand and act on without asking you |
 | [`task-workflow-style-guide`](task-workflow-style-guide/SKILL.md) | Takes a piece of work from task to merged code, one branch at a time, so nothing gets lost or mixed up |
