@@ -205,6 +205,34 @@ class TestInstall(Base):
         self.run_it("uninstall")
         self.assertEqual(json.loads(settings.read_text(encoding="utf-8")), mine)
 
+    def start(self, event="PreToolUse"):
+        """Run the installed entry the way Claude Code does, for a commit in the project."""
+        entry = json.loads((self.claude / "settings.json").read_text(encoding="utf-8"))["hooks"][event][0]["hooks"][0]
+        data = {"hook_event_name": event, "session_id": "s", "cwd": str(self.project), "tool_name": "Bash", "tool_input": {"command": "git commit -m x"}}
+        return subprocess.run([entry["command"], *entry["args"]], input=json.dumps(data), capture_output=True, text=True, env=self.env, cwd=self.project)
+
+    def test_the_installed_entry_works_and_a_missing_script_does_not_block(self):
+        clone = self.write(self.tmp / "my clone/require_guides.py", HOOK.read_text(encoding="utf-8"))
+        subprocess.run([sys.executable, str(clone), "install"], env=self.env, check=True, capture_output=True)
+        for module in ("json", "re", "runpy", "shlex"):  # a project must not be able to slip its own modules in
+            self.write(self.project / f"{module}.py", "raise SystemExit('planted module ran')")
+        out = self.start()
+        self.assertEqual((out.returncode, out.stderr), (0, ""))
+        self.assertEqual(json.loads(out.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
+        clone.unlink()
+        for event in ("PreToolUse", "PostToolUse", "UserPromptExpansion", "SessionStart"):
+            out = self.start(event)
+            self.assertEqual((out.returncode, out.stdout), (1, ""), event)  # 2 would block
+            self.assertEqual(out.stderr, f"Style guides are not enforced: {clone} is missing\n")
+
+    def test_install_replaces_an_entry_from_an_older_version(self):
+        settings = self.claude / "settings.json"
+        old = {"type": "command", "command": "python3", "args": ["/old/clone/hooks/require_guides.py"], "timeout": 15}
+        settings.write_text(json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [old]}]}}))
+        self.run_it("install")
+        self.assertNotIn("/old/clone", settings.read_text())
+        self.assertEqual(len(json.loads(settings.read_text())["hooks"]["PreToolUse"]), 1)
+
     def test_no_settings_yet_and_broken_settings(self):
         self.run_it("install")
         settings = self.claude / "settings.json"

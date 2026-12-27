@@ -48,6 +48,11 @@ EVENTS = {
     "UserPromptExpansion": None,
     "SessionStart": "clear",
 }
+# What the settings run. "python3 <missing file>" ends with code 2, which Claude Code takes for a refusal, so a moved clone
+# would block every action. This ends with code 1 instead: the action goes ahead and the user sees the message.
+# It needs -I: with -c alone, Python would import modules from the project that Claude works in.
+START = ("import os, runpy, sys; sys.argv = sys.argv[1:]; os.path.isfile(sys.argv[0]) or sys.exit("
+         "'Style guides are not enforced: ' + sys.argv[0] + ' is missing'); runpy.run_path(sys.argv[0], run_name='__main__')")
 
 
 # --- what the project asks for ---
@@ -257,7 +262,7 @@ def change_settings(add):
     except (ValueError, AttributeError, KeyError, TypeError) as error:
         sys.exit(f"{path} is not in a form this script understands ({error!r}); nothing was changed")
     if add:
-        entry = {"type": "command", "command": "python3", "args": [str(Path(__file__).resolve())], "timeout": 15}
+        entry = {"type": "command", "command": "python3", "args": ["-I", "-c", START, str(Path(__file__).resolve())], "timeout": 15}
         for event, matcher in EVENTS.items():
             kept.setdefault(event, []).append({**({"matcher": matcher} if matcher else {}), "hooks": [entry]})
     settings["hooks"] = {event: groups for event, groups in kept.items() if groups}
