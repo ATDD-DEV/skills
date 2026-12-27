@@ -1,6 +1,6 @@
 # ATDD-DEV skills
 
-Claude Code skills for how ATDD-DEV writes Django and Flutter code, and how work moves from task to release.
+Claude Code skills for how ATDD-DEV writes Django and Flutter code, how work moves from task to release, and how the result is shown.
 
 | Skill | What it covers |
 |---|---|
@@ -10,6 +10,7 @@ Claude Code skills for how ATDD-DEV writes Django and Flutter code, and how work
 | [`flutter-style-guide`](flutter-style-guide/SKILL.md) | Flutter with bloc/cubit: cubits own each flow and reach the UI through interfaces, plus code style, testing and engineering practice |
 | [`project-docs-style-guide`](project-docs-style-guide/SKILL.md) | Project docs written from the code with any tool, a checker for pages the code has outgrown, and a ready VitePress setup: separate user and developer guides, with safe uploads |
 | [`task-workflow-style-guide`](task-workflow-style-guide/SKILL.md) | From task to merge on any stack: tasks in GitHub, GitLab, Jira, another tracker or a short `TASKS.md`, one branch per task, `main` changed only by pull or merge request |
+| [`tutorial-video-style-guide`](tutorial-video-style-guide/SKILL.md) | Narrated tutorial videos of an Android app with HyperFrames: the real app filmed by a script, a local voice, captions, zooms, and a checked MP4 |
 
 ## Install for yourself
 

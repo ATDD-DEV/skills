@@ -1,0 +1,31 @@
+{
+  "name": "NAME",
+  "voice": "am_michael",
+  "language": "en",
+  "look": {
+    "background": "#f1f1f1",
+    "ink": "#1d1f25",
+    "muted": "#5c606b",
+    "fonts": {}
+  },
+  "scenes": [
+    {
+      "id": "intro",
+      "say": "Order a coffee, and pick it up without waiting. Here is how.",
+      "title": "Order a coffee",
+      "record": "choose",
+      "to": 0.4
+    },
+    {
+      "id": "choose",
+      "say": "Tap New order, and choose your drink.",
+      "title": "1. Choose",
+      "step": "Your drink",
+      "zoom": [
+        {"when": ["New order", -1.4], "scale": 1.55, "at": "New order"},
+        {"when": ["New order", 0.6], "scale": 1}
+      ],
+      "beats": {"New order": "1+0.3"}
+    }
+  ]
+}

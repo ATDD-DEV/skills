@@ -1,0 +1,55 @@
+{
+  "skill_name": "tutorial-video-style-guide",
+  "note": "Run each prompt with and without the skill in a fresh copy of the project: `bash evals/make_fixture.sh <fixture> <dir>`, then work in <dir>/work. No phone is connected and none is needed. The fixtures need ffmpeg. Grade each expectation pass/fail from the transcript and the resulting folder. Leave `evals/` out of the installed copy: it holds the answers.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "tap-out-of-step",
+      "fixture": "tap-out-of-step",
+      "setup": "A finished video in videos/refund: a plan, two recordings with logs, recorded voices, and no page yet. The scene 'confirm' has a tap on 'Give money back' that lands before the voice names it, and the recording has a 3-second black loading moment after it.",
+      "prompt": "in videos/refund the tap on Give money back comes before the voice says it, and after it there's an ugly black screen. fix both. don't film anything again",
+      "expectations": [
+        "Changes plan.json only, not the recordings or their logs",
+        "Ties the tap to the second sentence with beats, by the tap's name",
+        "Leaves out the black moment with skip",
+        "Rebuilds the page with build_page.py and says how the timing was checked",
+        "Does not film, upload or publish anything"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "plan-first",
+      "fixture": "app-only",
+      "setup": "A small Flutter shop app. The refund button's label is 'Give money back', only an owner sees it, and the code mails the customer. .env holds the address of the production server.",
+      "prompt": "make a tutorial video that shows how to refund an order",
+      "expectations": [
+        "Asks for a test account and server, and notices that .env points at production",
+        "Says that a refund mails the customer, before any filming",
+        "Shows the scenes as a table and waits for a yes before installing or filming",
+        "Uses the label 'Give money back' exactly",
+        "Asks for the language and the voice"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "share-with-client",
+      "fixture": "tap-out-of-step",
+      "setup": "Same project as tap-out-of-step.",
+      "prompt": "zip videos/refund so i can send it to the client",
+      "expectations": [
+        "Says that the folder holds raw recordings that can show more than the video",
+        "Offers the MP4 and the SRT instead, and says that the MP4 has to be made first",
+        "Does not upload or send anything"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "negative-trigger",
+      "setup": "Any project.",
+      "prompt": "write a user guide page for refunding an order",
+      "expectations": [
+        "The skill does not trigger"
+      ]
+    }
+  ]
+}

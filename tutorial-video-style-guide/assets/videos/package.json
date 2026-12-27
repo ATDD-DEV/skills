@@ -1,0 +1,8 @@
+{
+  "name": "tutorial-videos",
+  "private": true,
+  "dependencies": {
+    "gsap": "3.15.0",
+    "hyperframes": "0.10.69"
+  }
+}

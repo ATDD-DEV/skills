@@ -1,0 +1,9 @@
+# Only plan.json and scenes.py belong in Git. Recordings can show accounts, names and customer data.
+node_modules/
+__pycache__/
+.venv/
+.env
+*/recordings/
+*/voice/
+*/page/
+*/out/
