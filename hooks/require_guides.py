@@ -10,9 +10,9 @@ open the guide; it cannot make sure that every rule is followed.
 
     python3 require_guides.py install DIR      put the hook in a project, for everyone who clones it
     python3 require_guides.py uninstall DIR    take it out again
+    python3 require_guides.py uninstall        take out what older versions put in your own ~/.claude/settings.json
 
-Without DIR, it is for you alone, in all projects: ~/.claude/settings.json, with a backup. Called without any argument, it
-is the hook, and reads the event on stdin.
+Called without any argument, it is the hook, and reads the event on stdin.
 
 In a project (.claude/hooks/) this file is a copy from ATDD-DEV/skills. Don't edit it there: change it in that repository,
 then copy it again with its install.sh.
@@ -54,11 +54,6 @@ EVENTS = {
     "UserPromptExpansion": None,
     "SessionStart": "startup|clear",
 }
-# What your own settings run. "python3 <missing file>" ends with code 2, which Claude Code takes for a refusal, so a moved clone
-# would block every action. This ends with code 1 instead: the action goes ahead and the user sees the message.
-# It needs -I: with -c alone, Python would import modules from the project that Claude works in.
-START = ("import os, runpy, sys; sys.argv = sys.argv[1:]; os.path.isfile(sys.argv[0]) or sys.exit("
-         "'Style guides are not enforced: ' + sys.argv[0] + ' is missing'); runpy.run_path(sys.argv[0], run_name='__main__')")
 # What a project's settings run, on any computer: Python has another name on some, and a teammate may not have it at all.
 # Then nothing is refused, and one message at the start of the session says so. The text is for sh, or Git Bash on Windows.
 IN_PROJECT = ".claude/hooks/require_guides.py"
@@ -269,10 +264,8 @@ def is_ours(hook):
     return any("require_guides.py" in str(part) for part in [hook.get("command", ""), *(hook.get("args") or [])])
 
 
-def entry_for(event, project):
-    if project:
-        return {"type": "command", "command": SHARED + (OFF if event == "SessionStart" else "exit 0"), "timeout": 15}
-    return {"type": "command", "command": "python3", "args": ["-I", "-c", START, str(Path(__file__).resolve())], "timeout": 15}
+def entry_for(event):
+    return {"type": "command", "command": SHARED + (OFF if event == "SessionStart" else "exit 0"), "timeout": 15}
 
 
 def change_project(project, add):
@@ -309,7 +302,7 @@ def change_settings(add, project=None):
         sys.exit(f"{path} is not in a form this script understands ({error!r}); nothing was changed")
     if add:
         for event, matcher in EVENTS.items():
-            kept.setdefault(event, []).append({**({"matcher": matcher} if matcher else {}), "hooks": [entry_for(event, project)]})
+            kept.setdefault(event, []).append({**({"matcher": matcher} if matcher else {}), "hooks": [entry_for(event)]})
     settings["hooks"] = {event: groups for event, groups in kept.items() if groups}
     if not settings["hooks"]:
         del settings["hooks"]
@@ -331,8 +324,10 @@ def change_settings(add, project=None):
 if __name__ == "__main__":
     if sys.argv[1:2] in (["install"], ["uninstall"]) and len(sys.argv) == 3:
         change_project(Path(sys.argv[2]).resolve(), sys.argv[1] == "install")
-    elif sys.argv[1:] in (["install"], ["uninstall"]):
-        change_settings(sys.argv[1] == "install")
+    elif sys.argv[1:] == ["install"]:
+        sys.exit("name the project to install into: require_guides.py install DIR")
+    elif sys.argv[1:] == ["uninstall"]:
+        change_settings(False)
     elif sys.argv[1:]:
         sys.exit(__doc__)
     else:

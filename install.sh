@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
-# For yourself: link every skill in this repo (any folder with a SKILL.md) into ~/.claude/skills.
-#
-#   ./install.sh [--force]                   Re-run after adding a skill. Never overwrites a real folder unless
-#                                            --force, which moves it to <name>.bak-<timestamp> first.
-#
-# For a team: copy skills into a project's .claude/skills, to commit there. A teammate gets them with the clone.
+# Copy skills into a project's .claude/skills, to commit there. A teammate gets them with the clone.
+# It only installs into a project, never into ~/.claude: a personal skill hides the project's one with the same name.
 #
 #   ./install.sh --project DIR SKILL...      Copy these skills, or bring their copies up to date.
 #   ./install.sh --project DIR --hook [SKILL...]
@@ -18,30 +14,14 @@
 set -eu
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 repo="$(cd "$(dirname "$0")" && pwd)"
-dest="${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}"
+personal="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills"
 
 die() { echo "error: $*" >&2; exit 2; }
 
-link_all() {
-  mkdir -p "$dest"
-  local d name target
-  for d in "$repo"/*/; do
-    [ -f "$d/SKILL.md" ] || continue
-    name="$(basename "$d")"; target="$dest/$name"
-    if [ -L "$target" ]; then ln -sfn "${d%/}" "$target"; echo "relinked  $name"
-    elif [ -e "$target" ]; then
-      if [ $force -eq 1 ]; then mv "$target" "$target.bak-$(date +%s)"; ln -s "${d%/}" "$target"; echo "replaced  $name (backup kept)"
-      else echo "SKIPPED   $name (real dir exists; use --force to back it up and link)"; fi
-    else ln -s "${d%/}" "$target"; echo "linked    $name"; fi
-  done
-}
-
 # One hash for the names and contents of a folder's files. Line endings don't count: Git may change them on checkout.
-# "source" as second argument leaves out what a copy never has.
 content_hash() {
   (cd "$1" && find . ! -type d ! -name .copied-from ! -name .DS_Store ! -path '*/__pycache__/*' | LC_ALL=C sort |
     while IFS= read -r f; do
-      if [ "${2:-}" = source ]; then case "$f" in ./evals/*|./tests/*) continue ;; esac; fi
       printf '%s %s\n' "$f" "$(LC_ALL=C tr -d '\r' < "$f" | git -C "$repo" hash-object --stdin)"
     done | git -C "$repo" hash-object --stdin)
 }
@@ -84,10 +64,10 @@ explain() {
 }
 
 # A personal skill wins over the project's one with the same name, so its owner may follow other rules than the team.
+# Older versions of this script linked them there.
 note_personal() {
-  [ -f "$dest/$1/SKILL.md" ] && [ -f "$skills/$1/SKILL.md" ] || return 0
-  [ "$(content_hash "$dest/$1" source)" = "$(content_hash "$skills/$1")" ] ||
-    echo "note      $1: on this computer Claude uses $dest/$1 instead, and it differs"
+  [ -f "$personal/$1/SKILL.md" ] && [ -f "$skills/$1/SKILL.md" ] || return 0
+  echo "note      $1: on this computer Claude uses $personal/$1 instead of the project's copy. Remove it (see the README)"
 }
 
 # The committed hook, in $stage. A copy that matches no committed version was edited in the project.
@@ -204,12 +184,11 @@ project_skills() {
   fi
 }
 
-force=0; check=0; hook=0; project=""
+check=0; hook=0; project=""
 count=$#
 while [ "$count" -gt 0 ]; do
   arg="$1"; shift; count=$((count - 1))
   case "$arg" in
-    --force) force=1 ;;
     --check) check=1 ;;
     --hook) hook=1 ;;
     --project) [ "$count" -gt 0 ] || die "--project needs the project's folder"; project="$1"; shift; count=$((count - 1))
@@ -220,11 +199,5 @@ while [ "$count" -gt 0 ]; do
   esac
 done
 
-if [ -n "$project" ]; then
-  [ $force -eq 0 ] || die "--force does not work with --project: move or delete the folder in the project yourself"
-  project_skills "$@"
-else
-  [ $check -eq 0 ] && [ $hook -eq 0 ] || die "--check and --hook go with --project DIR"
-  [ $# -eq 0 ] || die "to copy only some skills, add --project DIR"
-  link_all
-fi
+[ -n "$project" ] || die "name the project to install into: ./install.sh --project DIR SKILL... (see --help)"
+project_skills "$@"

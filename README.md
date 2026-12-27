@@ -12,23 +12,17 @@ This project teaches Claude Code to follow good practices when it develops softw
 | [`release-version-style-guide`](release-version-style-guide/SKILL.md) | Helps you choose the next version number and release it safely, or take back a bad release |
 | [`project-docs-style-guide`](project-docs-style-guide/SKILL.md) | Helps you write guides for users and developers, and shows which pages are out of date |
 
-## Install for yourself
+## Install in a project
+
+The skills are installed in each project that uses them, not on your computer. Everyone who clones the project then has the
+same version, with nothing to install. Clone this repository once, anywhere outside your projects:
 
 ```bash
 git clone https://github.com/ATDD-DEV/skills.git ~/atdd-skills
-~/atdd-skills/install.sh
+cd ~/atdd-skills
 ```
 
-This links each skill into `~/.claude/skills` (set `CLAUDE_SKILLS_DIR` to use another folder). It never replaces a real
-folder unless you pass `--force`, which keeps a backup; an existing link with the same name is pointed at this repo.
-Restart Claude Code afterwards. Keep the clone: the links point into it.
-
-To update, run `git pull` in the clone. Run `install.sh` again only when a skill has been added.
-
-## Share with a team
-
-Skills in `~/.claude/skills` exist on your computer only. To give them to everyone who works on a project, copy the ones it
-needs into the project and commit them:
+Copy the skills a project needs into its `.claude/skills` folder, then commit them there:
 
 ```bash
 ./install.sh --project ~/my-project task-workflow-style-guide django-style-guide
@@ -37,11 +31,13 @@ needs into the project and commit them:
 ```
 
 Run `git pull` in the clone first. The script never commits, and stops without changing anything when a copy was edited in
-the project, is newer than your clone, or would be ignored by the project's `.gitignore`.
+the project, is newer than your clone, or would be ignored by the project's `.gitignore`. The project doesn't need the clone
+afterwards: only the person who updates the copies does.
 
 - **Everyone who can read the project can read the copies**, clients included.
 - **Change a skill here, not in the project.** Then update the copies, through a pull request in each project.
-- **Your personal skill wins** over the project's copy with the same name. `--check` says when the two differ.
+- **A skill in `~/.claude/skills` hides the project's copy** with the same name, so you would follow other rules than your
+  team. The script says when you have one. [Remove it](#remove-an-install-on-your-computer).
 - If the project formats or lints every file, leave out `.claude/skills`: a reformatted copy counts as edited.
 
 ## Make Claude open the guides
@@ -69,42 +65,33 @@ commit or pull request that a guide covers is refused until Claude has loaded th
 - Claude Code asks each person once whether they trust the folder. The hook runs only after that.
 - Files changed by a shell command are checked at the commit, not before, and only if the command names them.
 
-To have it in every project that has the line, wherever you start Claude, add it to your own settings as well:
+## Remove an install on your computer
+
+Before 28 December 2026, `install.sh` could also link the skills into `~/.claude/skills`, and the hook could go into your own
+settings. First copy the skills into each project that needs them. Then, in the clone you installed from:
 
 ```bash
-python3 hooks/require_guides.py install       # keeps a backup; "uninstall" takes it out again
+find ~/.claude/skills -maxdepth 1 -type l -lname "$PWD/*" -print -delete    # only links into this clone
+python3 hooks/require_guides.py uninstall                                   # keeps a backup of your settings
 ```
 
-Keep the clone: your settings point into it. If you installed it before 27 December 2026, pull and run `install` again, since
-the older entry blocks every action when the script is missing.
+Restart Claude Code afterwards.
 
 ## Older skills
 
 If you have the older `dz-django-style-guide` or `dz-git-workflow` skills, remove them from
 `~/.claude/skills` first. They cover the same work, so Claude could load either copy.
 
-`task-to-merge-style-guide` is now called `task-workflow-style-guide`. After pulling, remove the old link and add the new one:
+`task-to-merge-style-guide` is now called `task-workflow-style-guide`. In a project that has a copy, delete
+`.claude/skills/task-to-merge-style-guide`, run `./install.sh --project DIR task-workflow-style-guide`, and use the new name
+in its `CLAUDE.md`. Until then the hook accepts the old name.
 
-```bash
-rm ~/.claude/skills/task-to-merge-style-guide
-./install.sh
-```
-
-In a project that has a copy, delete `.claude/skills/task-to-merge-style-guide`, run `./install.sh --project DIR
-task-workflow-style-guide`, and use the new name in its `CLAUDE.md`. Until then the hook accepts the old name.
-
-`flutter-style-guide` is off `main` for now. After pulling, remove its link, which leads nowhere:
-
-```bash
-rm ~/.claude/skills/flutter-style-guide
-```
-
-In a project that has a copy, delete `.claude/skills/flutter-style-guide`.
+`flutter-style-guide` is off `main` for now. In a project that has a copy, delete `.claude/skills/flutter-style-guide`.
 
 ## Add or change a skill
 
-Create `<name>/SKILL.md` with `name:` (the same as the folder) and `description:` in its frontmatter, then run
-`./install.sh`.
+Create `<name>/SKILL.md` with `name:` (the same as the folder) and `description:` in its frontmatter, and commit it:
+`install.sh` copies committed versions only. To try it, copy it into a project.
 
 After changing a skill's scripts, run its tests:
 
