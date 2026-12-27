@@ -7,7 +7,7 @@ Claude Code skills for how ATDD-DEV writes Django and Flutter code, and how work
 | [`django-style-guide`](django-style-guide/SKILL.md) | Keeps Django code clean and easy to change, with each kind of code in its own place |
 | [`flutter-style-guide`](flutter-style-guide/SKILL.md) | Keeps Flutter apps easy to test and change, by separating what the screen shows from what the app does |
 | [`issue-report-style-guide`](issue-report-style-guide/SKILL.md) | Helps you write bug reports and tasks that someone else can understand and act on without asking you |
-| [`task-workflow-style-guide`](task-workflow-style-guide/SKILL.md) | Takes a piece of work from task to merged code, one branch at a time, so nothing gets lost or mixed up |
+| [`task-workflow-style-guide`](task-workflow-style-guide/SKILL.md) | Guides you through a task step by step: create a branch, make the change, test it and open a pull request |
 | [`changelog-style-guide`](changelog-style-guide/SKILL.md) | Helps you tell users what changed in a release, in words that matter to them |
 | [`release-version-style-guide`](release-version-style-guide/SKILL.md) | Helps you choose the next version number and release it safely, or take back a bad release |
 | [`project-docs-style-guide`](project-docs-style-guide/SKILL.md) | Helps you write guides for users and developers, and shows which pages are out of date |
