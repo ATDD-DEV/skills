@@ -1,11 +1,10 @@
 # ATDD-DEV skills
 
-Claude Code skills for how ATDD-DEV writes Django and Flutter code, and how work moves from task to release.
+Claude Code skills for how ATDD-DEV writes Django code, and how work moves from task to release.
 
 | Skill | What it does for you |
 |---|---|
 | [`django-style-guide`](django-style-guide/SKILL.md) | Keeps Django code clean and easy to change, with each kind of code in its own place |
-| [`flutter-style-guide`](flutter-style-guide/SKILL.md) | Keeps Flutter apps easy to test and change, by separating what the screen shows from what the app does |
 | [`issue-report-style-guide`](issue-report-style-guide/SKILL.md) | Helps you write bug reports and tasks that someone else can understand and act on without asking you |
 | [`task-workflow-style-guide`](task-workflow-style-guide/SKILL.md) | Guides you through a task step by step: create a branch, make the change, test it and open a pull request |
 | [`changelog-style-guide`](changelog-style-guide/SKILL.md) | Helps you tell users what changed in a release, in words that matter to them |
@@ -80,7 +79,7 @@ the older entry blocks every action when the script is missing.
 
 ## Older skills
 
-If you have the older `dz-django-style-guide`, `dz-flutter-style-guide` or `dz-git-workflow` skills, remove them from
+If you have the older `dz-django-style-guide` or `dz-git-workflow` skills, remove them from
 `~/.claude/skills` first. They cover the same work, so Claude could load either copy.
 
 `task-to-merge-style-guide` is now called `task-workflow-style-guide`. After pulling, remove the old link and add the new one:
@@ -92,6 +91,14 @@ rm ~/.claude/skills/task-to-merge-style-guide
 
 In a project that has a copy, delete `.claude/skills/task-to-merge-style-guide`, run `./install.sh --project DIR
 task-workflow-style-guide`, and use the new name in its `CLAUDE.md`. Until then the hook accepts the old name.
+
+`flutter-style-guide` is off `main` for now. After pulling, remove its link, which leads nowhere:
+
+```bash
+rm ~/.claude/skills/flutter-style-guide
+```
+
+In a project that has a copy, delete `.claude/skills/flutter-style-guide`.
 
 ## Add or change a skill
 
