@@ -1,7 +1,6 @@
 # ATDD-DEV skills
 
-Suggested ways of doing things at ATDD-DEV, so our work feels like it comes from one team. Use the guides that help you,
-and if you know a better way, suggest it here so everyone benefits. They are Claude Code skills, so Claude can use them too.
+This project teaches Claude Code to follow good practices when it develops software.
 
 | Skill | What it does for you |
 |---|---|
