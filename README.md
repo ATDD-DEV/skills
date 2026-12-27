@@ -63,7 +63,10 @@ the guide, once per session. Projects without the line are not affected, and a g
 
 - It makes Claude open the guide. It can't make sure that every rule is followed.
 - Files changed by a shell command are checked at the commit, not before, and only if the command names them.
-- It needs Python 3.9 or later. Keep the clone: your settings point into it.
+- It needs Python 3.9 or later. Keep the clone: your settings point into it. If the script is missing, Claude Code shows a
+  hook error and goes on without the check.
+- Installed it before 27 December 2026? Pull and run `install` again: the older entry blocks every action if the script is
+  missing.
 
 ## Older skills
 
