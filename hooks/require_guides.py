@@ -19,7 +19,6 @@ import os
 import re
 import shlex
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -140,10 +139,10 @@ def git_actions(command, cwd):
     return found
 
 
-def changed_files(root):
-    out = subprocess.run(["git", "-c", "core.fsmonitor=false", "-c", "core.quotepath=off", "status", "--porcelain", "-uall", "--no-renames"],
-                         cwd=root, capture_output=True, text=True, timeout=10)
-    return [line[3:].strip('"') for line in out.stdout.splitlines()]
+def file_guides(command):
+    """Guides for the kinds of files that a shell command names."""
+    names = re.findall(r"[\w./-]*\w\.\w+", command)
+    return {guide for guide in FILES if any(covers(guide, name) for name in names)}
 
 
 def wanted(event):
@@ -151,17 +150,15 @@ def wanted(event):
     data, need = event.get("tool_input") or {}, {}
     if event["tool_name"] == "Bash":
         command = data.get("command", "")
-        if not re.search(r"\b(git|gh|glab)\b", command):
-            return need
+        # A shell command can change files with no edit to refuse, so their guides are due at the commit. They are known from
+        # the names in this session's commands. Asking Git instead would run programs that the project's own Git settings
+        # name, before the user has approved anything.
+        files = file_guides(command)
+        note(session_file(event), files)
         for kind, folder in git_actions(command, event["cwd"]):
             root = project_of(folder)
-            guides = guides_of(root) if root else []
-            # A commit also covers the files themselves: a shell command may have changed them, with no edit to refuse, or be
-            # about to, in the same line as the commit. So the file names in the command count too.
-            files = []
-            if kind == "commit" and any(g in FILES for g in guides):
-                files = changed_files(root) + re.findall(r"[\w./-]+\.\w+", command)
-            need.update({g: root for g in guides if kind in COMMANDS.get(g, ()) or any(covers(g, f) for f in files)})
+            due = lines_of(session_file(event)) if kind == "commit" else set()
+            need.update({g: root for g in (guides_of(root) if root else []) if kind in COMMANDS.get(g, ()) or g in due})
         return need
     path = Path((data.get("file_path") or data.get("notebook_path") or "").replace("\\", "/"))
     root = project_of(path.parent) if path.is_absolute() else None
@@ -173,29 +170,43 @@ def wanted(event):
 
 # --- what Claude has loaded ---
 
+def state_file(event, part):
+    return STATE / re.sub(r"[^\w.-]", "_", f"{event.get('session_id', '')}.{part}")
+
+
 def record_of(event):
     # A subagent starts with an empty memory, so it has a record of its own.
-    name = f"{event.get('session_id', '')}.{event.get('agent_id') or 'main'}"
-    return STATE / re.sub(r"[^\w.-]", "_", name)
+    return state_file(event, event.get("agent_id") or "main")
 
 
-def remember(event, skill):
-    guide = skill.split(":")[-1].lstrip("/")
-    if not guide.endswith(SUFFIX):
+def session_file(event):
+    # Shared with the subagents: one of them may change the files that another commits.
+    return state_file(event, "files")
+
+
+def lines_of(path):
+    try:
+        return set(path.read_text(encoding="utf-8").split())
+    except OSError:
+        return set()
+
+
+def note(path, guides):
+    new = set(guides) - lines_of(path)
+    if not new:
         return
     STATE.mkdir(parents=True, exist_ok=True)
     for old in STATE.iterdir():
         if time.time() - old.stat().st_mtime > 30 * 86400:
             old.unlink(missing_ok=True)
-    with record_of(event).open("a", encoding="utf-8") as f:
-        f.write(guide.removesuffix(SUFFIX) + "\n")
+    with path.open("a", encoding="utf-8") as f:
+        f.write("".join(guide + "\n" for guide in sorted(new)))
 
 
-def loaded(event):
-    try:
-        return set(record_of(event).read_text(encoding="utf-8").split())
-    except OSError:
-        return set()
+def remember(event, skill):
+    guide = skill.split(":")[-1].lstrip("/")
+    if guide.endswith(SUFFIX):
+        note(record_of(event), [guide.removesuffix(SUFFIX)])
 
 
 # --- the hook ---
@@ -204,6 +215,7 @@ def answer(event):
     name = event.get("hook_event_name")
     if name == "SessionStart":
         record_of(event).unlink(missing_ok=True)
+        session_file(event).unlink(missing_ok=True)
     elif name == "UserPromptExpansion":
         remember(event, event.get("command_name") or "")
     elif name == "PostToolUse":
@@ -212,7 +224,7 @@ def answer(event):
         remember(event, data.get("skill") or (path.parent.name if path.name == "SKILL.md" else ""))
     elif name == "PreToolUse":
         need = wanted(event)
-        have = loaded(event) if need else set()
+        have = lines_of(record_of(event)) if need else set()
         missing = {g: skill_file(g, root) for g, root in need.items() if g not in have}
         absent = [g + SUFFIX for g, path in missing.items() if path is None]
         first = {g + SUFFIX: path for g, path in missing.items() if path}

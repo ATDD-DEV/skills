@@ -153,11 +153,29 @@ class TestCommands(Base):
 
     def test_a_commit_covers_files_changed_from_the_shell(self):
         self.load("task-to-merge-style-guide")
-        self.assertEqual(self.refused("Bash", "git commit -m x"), [])
-        self.assertEqual(self.refused("Bash", "sed -i s/0/1/ shop/models.py && git commit -qam x"), ["django"])
-        self.write(self.project / "shop/vues é.py", "x")
-        self.assertEqual(self.refused("Bash", "git add -A && git commit -m x"), ["django"])
+        self.assertEqual(self.refused("Bash", "sed -i s/a/b/ notes.txt && git commit -am x"), [])
+        self.assertEqual(self.refused("Bash", "sed -i s/0/1/ shop/models.py && git commit -qam x", session="one"), ["django", "task-to-merge"])
+        self.assertEqual(self.refused("Bash", "cat > shop/views.py <<'E'\nx = 1\nE", agent_id="helper"), [])
         self.assertEqual(self.refused("Bash", "git switch -c fix/1-a"), [])
+        self.assertEqual(self.refused("Bash", "git add -A && git commit -m x"), ["django"])
+        self.load("django-style-guide")
+        self.assertEqual(self.refused("Bash", "git add -A && git commit -m x"), [])
+
+    def test_starts_no_other_program(self):
+        # The hook runs before the user has approved the command, perhaps in a clone of someone else's project. Any program
+        # it started there, Git above all, could be made to run what that project names.
+        ran, bin_ = self.tmp / "ran", self.tmp / "bin"
+        for name in ("git", "sh", "gh", "glab"):
+            self.write(bin_ / name, f"#!/bin/sh\necho {name} >> '{ran}'\n").chmod(0o755)
+        self.env["PATH"] = str(bin_)
+        subprocess.run(["git"], env=self.env)
+        self.assertTrue(ran.exists(), "the trap does not work, so this test proves nothing")
+        ran.unlink()
+        for command in ("sed -i s/0/1/ a.py; git add -A && git commit -m x", "gh pr create", "git switch -c x"):
+            self.assertTrue(self.refused("Bash", command))
+        self.assertTrue(self.refused("Edit", self.project / "a.py"))
+        self.assertFalse(ran.exists())
+        self.assertNotRegex(HOOK.read_text(encoding="utf-8"), r"subprocess|os\.(system|popen|exec|spawn)")
 
     def test_tags_and_issues(self):
         other = self.make("other", "- Style guides: release-version\n")
