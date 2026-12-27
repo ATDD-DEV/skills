@@ -82,6 +82,10 @@ export const guide = ({folder, name, description, port, url, base = '/', interna
     head,
     outDir: `../build/${folder}`, // not VitePress's hidden .vitepress/dist
     lastUpdated: true,
+    // VitePress puts a page's front matter in the built site. The source list is for check_docs.py, not for readers.
+    transformPageData: (page) => {
+      delete page.frontmatter.sources;
+    },
     sitemap: internal ? undefined : {hostname: url + base},
     locales: languages.length
       ? {
