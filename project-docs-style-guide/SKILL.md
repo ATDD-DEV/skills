@@ -1,6 +1,6 @@
 ---
 name: project-docs-style-guide
-description: House style for a project's documentation on any stack and with any docs tool (a README, a folder of Markdown, Docusaurus, MkDocs) - written from the code, kept apart for users and developers, each page listing the files it describes so a checker can say which pages the code has outgrown. Comes with a ready Docusaurus site (English, French and Arabic right-to-left, search, a public build without the developer docs) and safe upload scripts. Use it whenever the user wants to document a project or feature, write or update a user guide, manual, onboarding, architecture, configuration or deployment docs, split a README that has outgrown itself, translate the docs, set up or deploy a docs site, or asks whether the docs are still right after a change, even if they name no tool. Not for docstrings and code comments, changelogs (changelog-style-guide), tickets (issue-report-style-guide) or a one-off document to share.
+description: House style for a project's documentation on any stack and with any docs tool (a README, a folder of Markdown, VitePress, MkDocs) - written from the code, kept apart for users and developers, each page listing the files it describes so a checker can say which pages the code has outgrown. Comes with a ready VitePress setup that builds a user guide and a developer guide as separate sites (English, French and Arabic right-to-left, search, a Makefile) and a safe upload script. Use it whenever the user wants to document a project or feature, write or update a user guide, manual, onboarding, architecture, configuration or deployment docs, split a README that has outgrown itself, translate the docs, set up or deploy a docs site, or asks whether the docs are still right after a change, even if they name no tool. Not for docstrings and code comments, changelogs (changelog-style-guide), tickets (issue-report-style-guide) or a one-off document to share.
 ---
 
 # Project docs style
@@ -19,18 +19,23 @@ If the project has its own docs, tool or conventions, they win. Say where you de
 |---|---|---|
 | Small, or read only by its developers | the README | `references/plain-markdown.md` |
 | Developers need several pages | a `docs/` folder of Markdown, read on the code host | `references/plain-markdown.md` |
-| Read by end users, or needs search, languages or its own address | a site: Docusaurus | `references/docusaurus/setup.md` |
-| Already has MkDocs, Sphinx, VitePress, a wiki... | what it has | its own documentation, and the rules on this page |
+| Read by end users, or needs search, languages or its own address | the guides: one VitePress setup, a separate site per kind of reader | `references/site/setup.md` |
+| Already has MkDocs, Sphinx, Docusaurus, a wiki... | what it has | its own documentation, and the rules on this page |
 
-**Propose, then wait for a yes** before adding a docs site: it brings about 450 MB of packages on the machine that
-builds it, upgrades to follow, and somewhere to host it. A README that is true beats a site that is not. Record the
-choice in the project's `CLAUDE.md` or `AGENTS.md`:
+**Ask before building, and wait for the answers:** who reads it, one guide or two, in which folder, in which languages. Say
+what it costs in the same message: about 105 MB of packages on the machine that builds, upgrades to follow, and somewhere to
+host it. A README that is true beats a site that is not. When the user already answered one of these, don't ask it again.
+
+**The docs stand on their own.** Reading or building them never needs the application, its database or its containers; they
+have their own packages and commands, and stay out of the application's image.
+
+Record the choice in the project's `CLAUDE.md` or `AGENTS.md`:
 
 ```markdown
 ## Docs
-- Tool: markdown                <!-- readme | markdown | docusaurus | other: how to build it -->
+- Tool: markdown                <!-- readme | markdown | vitepress: cd docs && make | other: how to build it -->
 - Folder: docs/
-- Readers: developers           <!-- users, developers, or both; and which build is public -->
+- Readers: developers           <!-- users, developers, or both; and which guide is public -->
 ```
 
 ## Rules for every page
@@ -41,7 +46,7 @@ choice in the project's `CLAUDE.md` or `AGENTS.md`:
 2. **What the code can't tell you, ask.** Why something was decided, who the users are, a rule that lives in someone's
    head. Collect the questions, ask them together, and leave the paragraph out until there is an answer.
 3. **One reader per page.** A user guide speaks in the application's own labels, with no file paths. Developer docs point
-   at code. Keep them in separate folders.
+   at code. Keep them in separate folders: `user_guide/` and `developer_guide/`.
 4. **One question per page:** do a task, look something up, or understand something (`references/writing.md`).
 5. **Point at code, don't copy it.** A path and a short excerpt outlive a pasted function.
 6. **List the sources:** the files that would have to change for the page to become false. Specific ones, not the whole
@@ -68,8 +73,10 @@ Where that block would show, as in a README, a comment does the same: `<!-- sour
    out. Start with what a new user or developer needs in the first hour. Twenty pages on the wrong subjects cost far more
    than five minutes on a plan. One page that the user asked for needs no plan.
 3. **Write each page from its sources.**
-4. **Check:** build the site if there is one, then run `check_docs.py`. Report what you wrote, what you did not run,
-   and what is still open.
+4. **Run the commands you document,** in a throwaway copy, after saying what you will run and why
+   (`references/writing.md`, section 9). Never on the user's own data or containers.
+5. **Check:** build the guides if there are any, then run `check_docs.py`. Report what you wrote, what you did not run,
+   what is still open, the command that opens the docs, and where a build puts its files.
 
 ## Keeping docs true
 
@@ -86,6 +93,9 @@ python3 <skill-dir>/scripts/check_docs.py docs --since origin/main   # add READM
   comment). Saving the page without a change records nothing. Never do this for a page you did not check.
 - **`undocumented`:** changed code that no page lists. Decide: a page for users, one for developers, or neither. Many
   files need no page.
+- **`broken-link`:** a link, an image or a line of the menu leads to no file. After moving pages, check every folder that
+  may link to them with `--links`.
+- **`not-in-menu`:** the page exists, but the guide's menu doesn't show it.
 - **`broken-path`:** the page names a file that isn't there. Fix it, unless a plan or a history page means it.
 - **`outdated`:** a translation older than its English page. Update it, or tell the user.
 
@@ -101,9 +111,8 @@ edited it without rereading them.
 off public hosts unless the user, told what they contain, says otherwise. GitHub Pages is public even for most private
 repositories.
 
-In the Docusaurus template a plain `npm run build` is the public site without the developer docs, and only
-`build:internal` adds them. With another tool, check the output itself: search the built files for a sentence from an
-internal page.
+In the template each guide is a site of its own, and `release.sh` uploads one marked `internal: true` only behind a
+password. With another tool, check the output itself: search the built files for a sentence from an internal page.
 
 ## Rails for agents
 
@@ -120,8 +129,8 @@ internal page.
 
 | File | Read it when |
 |---|---|
-| `references/writing.md` | Planning or writing pages: page sets, page shapes, where facts are per stack, screenshots, style |
+| `references/writing.md` | Planning or writing pages: page sets, page shapes, where facts are per stack, screenshots, style, running commands |
 | `references/plain-markdown.md` | The docs are a README or a Markdown folder, or another tool builds them |
-| `references/docusaurus/setup.md` | Creating or configuring the site, page syntax, known vulnerabilities, upgrading |
-| `references/docusaurus/translation.md` | Translating the guide or the labels, Arabic, French |
-| `references/docusaurus/deploy.md` | Uploading to shared hosting, a server or GitHub Pages, passwords, going back |
+| `references/site/setup.md` | Creating or configuring the guides, commands, page syntax, why VitePress, upgrading |
+| `references/site/translation.md` | Translating the user guide, Arabic and its font, French |
+| `references/site/deploy.md` | Uploading to shared hosting, a server or GitHub Pages, passwords, going back |

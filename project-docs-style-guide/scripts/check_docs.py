@@ -5,9 +5,11 @@
     python3 check_docs.py [path ...] --since origin/main
                                                      only pages whose sources this branch changed,
                                                      plus changed code no page claims
+    python3 check_docs.py [path ...] --links         only the links
     python3 check_docs.py [path ...] --strict        exit 1 on warnings too (for CI)
 
-A path is a Docusaurus site, a folder of Markdown, or one Markdown file such as README.md.
+A path is a folder of Markdown, or one Markdown file such as README.md. A folder with a .vitepress/config file is a
+VitePress guide: its menu and its translations (fr/, ar/ ...) are checked too.
 
 Each page lists the code it describes, as paths from the repository root (globs allowed), in front matter
 or in an HTML comment. An empty list says the page describes no code:
@@ -24,14 +26,17 @@ A squash merge puts code and page in one commit and hides the difference, so run
 
 Errors (exit 1):
   missing-source    a listed source matches no file: the code moved or was deleted
+  broken-link       a link or image, or a line of a guide's menu, that leads to no file. Web addresses and the
+                    #heading part of a link are not checked
   orphan            a translation whose English page is gone
 Warnings (exit 0 unless --strict):
   stale             a source changed after the page was last edited
   outdated          the English page changed after its translation
   broken-path       an inline `path/like/this.py` that is not in the repository (a plan or a history page may mean it)
   no-sources        a page that does not list its sources
+  not-in-menu       a page of a guide that its menu does not show
 Info:
-  untranslated      English guide pages with no translation, per locale
+  untranslated      English pages with no translation, per locale
   unreviewed        translations marked `reviewed: false`
   undocumented      (--since) changed code files that no page lists as a source
 Exit 2: the check could not run (no pages found, shallow clone, not a git repository).
@@ -46,14 +51,13 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import unquote
 
 DOC_SUFFIXES = {".md", ".mdx"}
-# Docusaurus docs folder -> its folder name under i18n/<locale>/
-INSTANCES = {
-    "guide": "docusaurus-plugin-content-docs",
-    "docs": "docusaurus-plugin-content-docs",
-    "dev": "docusaurus-plugin-content-docs-dev",
-}
+LANGUAGE = re.compile(r"^[a-z]{2}(-[A-Za-z]{2,4})?$")
+# [text](target "title"), ![alt](<target>), and [name]: target at the start of a line
+LINK = re.compile(r"\]\(\s*(?:<([^>\n]+)>|([^\s()]*(?:\([^\s()]*\)[^\s()]*)*))[^)\n]*\)|^ {0,3}\[[^\]^\n][^\]\n]*\]:\s*<?([^\s>]+)", re.M)
+MENU_LINK = re.compile(r"\blink:\s*(['\"`])(/[^'\"`]*)\1")
 CODE_SPAN = re.compile(r"(?<!`)`([^`\n]+)`(?!`)")
 PATHLIKE = re.compile(r"^[\w.@-]+(/[\w.@*-]+)+/?$")
 FENCE = re.compile(r"^(```|~~~).*?^\1", re.S | re.M)
@@ -198,8 +202,68 @@ def check_paths(page: Page, repo: Repo, rel: str, report: Report) -> None:
             report.warnings.append(f"broken-path    {rel}: `{span}` does not exist")
 
 
-def is_docusaurus(folder: Path) -> bool:
-    return any((folder / f"docusaurus.config.{ext}").exists() for ext in ("ts", "js", "mjs", "cjs", "mts"))
+def guides_under(folder: Path) -> list[Path]:
+    """The VitePress guides in a folder, the folder itself included."""
+    return sorted(p.parent for p in folder.rglob(".vitepress")
+                  if p.is_dir() and any(p.glob("config*")) and not set(p.relative_to(folder).parts) & SKIPPED_DIRS)
+
+
+def menu_and_config(guide: Path) -> str:
+    files = [p for p in (guide / ".vitepress").glob("config*") if p.is_file()] + list((guide / ".vitepress" / "config").glob("*"))
+    text = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in sorted(files) if p.is_file())
+    return re.sub(r"^\s*//.*$", "", text, flags=re.M)
+
+
+def language_of(page: Path, guide: Path, config: str) -> str | None:
+    """`fr` for fr/orders.md, when the guide's config has an `fr:` entry. A folder such as db/ is not a language."""
+    first = page.relative_to(guide).parts[0]
+    known = LANGUAGE.match(first) and re.search(rf"(?<![\w-])['\"]?{re.escape(first)}['\"]?\s*:\s*\{{", config)
+    return first if known else None
+
+
+def leads_somewhere(target: str, start: Path, guide: Path | None) -> bool:
+    file = start / target.lstrip("/")
+    if file.is_file() or (file.is_dir() and guide is None):
+        return True
+    if guide is None:
+        return False
+    if target.endswith("/") or target == "" or file.is_dir():
+        return (file / "index.md").is_file()
+    if file.with_name(file.name + ".md").is_file() or (file.suffix == ".html" and file.with_suffix(".md").is_file()):
+        return True
+    return target.startswith("/") and (guide / "public" / target.lstrip("/")).is_file()
+
+
+def check_links(path: Path, repo: Repo, guide: Path | None, rel: str, report: Report) -> None:
+    text = CODE_SPAN.sub("", re.sub(r"<!--.*?-->", "", FENCE.sub("", path.read_text(encoding="utf-8", errors="replace")), flags=re.S))
+    for found in LINK.finditer(text):
+        link = next((g for g in found.groups() if g), "")
+        target = unquote(re.split(r"[#?]", link)[0])
+        if not target or re.match(r"^([a-z][a-z0-9+.-]*:|//)", link, re.I) or "{" in link:
+            continue  # a heading on this page, a web address, a template
+        start = (guide or repo.root) if target.startswith("/") else path.parent
+        if not Path(os.path.normpath(start / target.lstrip("/"))).is_relative_to(repo.root):
+            continue  # ../../issues/12: a page of the code host
+        if not leads_somewhere(target, start, guide):
+            report.errors.append(f"broken-link    {rel}: {link}")
+
+
+def check_menu(guide: Path, pages: list[Path], rel, report: Report) -> None:
+    config = menu_and_config(guide)
+    links = {m.group(2) for m in MENU_LINK.finditer(config)}
+    if not links:
+        return  # a menu that is generated, or none
+    shown = set()
+    for link in sorted(links):
+        target = re.split(r"[#?]", link)[0]
+        if leads_somewhere(target, guide, guide):
+            shown.add(re.sub(r"(\.html|\.md)$", "", target.strip("/")) or "index")
+        else:
+            report.errors.append(f"broken-link    {rel(guide)}: the menu's {link}")
+    for page in pages:
+        name = page.relative_to(guide).with_suffix("").as_posix()
+        if name not in shown and name.removesuffix("/index") not in shown:
+            report.warnings.append(f"not-in-menu    {rel(page)}: add it to `sidebar` in the guide's .vitepress config")
 
 
 def pages_under(folder: Path) -> list[Path]:
@@ -211,10 +275,23 @@ def listed(names: list[str], limit: int = 8) -> str:
     return ", ".join(names[:limit]) + (f" (+{len(names) - limit} more)" if len(names) > limit else "")
 
 
+def guides_around(page: Path, top: Path) -> list[Path]:
+    return [p for p in page.parents if p.is_relative_to(top) and (p / ".vitepress").is_dir()]
+
+
+def finish(report: Report, summary: str, strict: bool) -> None:
+    for label, lines in (("ERROR ", report.errors), ("WARN  ", report.warnings), ("INFO  ", report.info)):
+        for line in lines:
+            print(f"{label} {line}")
+    print(f"{summary}: {len(report.errors)} error(s), {len(report.warnings)} warning(s)")
+    sys.exit(1 if report.errors or (strict and report.warnings) else 0)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("paths", nargs="*", type=Path, help="site, folder or Markdown file (default: docs)")
+    ap.add_argument("paths", nargs="*", type=Path, help="folder or Markdown file (default: docs)")
     ap.add_argument("--since", help="git ref to compare with, e.g. origin/main")
+    ap.add_argument("--links", action="store_true", help="only check the links")
     ap.add_argument("--strict", action="store_true", help="exit 1 on warnings too")
     a = ap.parse_args()
 
@@ -231,25 +308,29 @@ def main() -> None:
         return p.relative_to(repo.root).as_posix()
 
     pages: list[Path] = []
-    sites: list[Path] = []
+    guides: list[Path] = []
     for target in targets:
         if target.is_file():
             pages.append(target)
-        elif is_docusaurus(target):
-            folders = [target / name for name in INSTANCES if (target / name).is_dir()]
-            pages += [p for f in folders for p in pages_under(f)]
-            sites.append(target)
         else:
             pages += pages_under(target)
-    pages = list(dict.fromkeys(pages))
+            guides += guides_under(target)
+    pages, guides = list(dict.fromkeys(pages)), list(dict.fromkeys(guides))
     if not pages:
-        stop(f"no Markdown pages found in {', '.join(rel(t) or '.' for t in targets)}. In a Docusaurus site they are "
-             f"expected in {', '.join(INSTANCES)}; pass another folder by name")
+        stop(f"no Markdown pages found in {', '.join(rel(t) or '.' for t in targets)}")
 
     doc_folders = [rel(t) + "/" for t in targets if t.is_dir() and t != repo.root]
     page_names = {rel(p) for p in pages}
     code = [f for f in repo.files if f not in page_names]
     report = Report()
+
+    for path in pages:
+        guide = next(iter(guides_around(path, repo.root)), None)
+        check_links(path, repo, guide, rel(path), report)
+    for guide in guides:
+        check_menu(guide, [p for p in pages if p.is_relative_to(guide)], rel, report)
+    if a.links:
+        finish(report, f"{len(pages)} page(s)", a.strict)
 
     changed: set[str] | None = None
     if a.since:
@@ -277,37 +358,25 @@ def main() -> None:
         if behind:
             report.warnings.append(f"stale          {name}: not checked since a change to {listed(behind, 5)}")
 
-    locales: list[str] = []
-    for site in sites:
-        i18n = site / "i18n"
-        found = sorted(p.name for p in i18n.iterdir() if p.is_dir()) if i18n.is_dir() else []
-        locales += found
-        for locale in found:
-            for folder, plugin in INSTANCES.items():
-                english_root, root = site / folder, i18n / locale / plugin / "current"
-                if not english_root.is_dir():
-                    continue
-                translated = pages_under(root) if root.is_dir() else []
-                drafts = []
-                for path in translated:
-                    name, sub = rel(path), path.relative_to(root).as_posix()
-                    page = parse_page(path)
-                    check_paths(page, repo, name, report)
-                    if not page.reviewed:
-                        drafts.append(f"{folder}/{sub}")
-                    english = english_root / sub
-                    if not english.exists():
-                        report.errors.append(f"orphan         {name}: no English page {folder}/{sub}")
-                    elif repo.unseen(name, [rel(english)]):
-                        report.warnings.append(f"outdated       {name}: {folder}/{sub} changed after it")
-                if drafts:
-                    report.info.append(f"unreviewed     {locale}: {len(drafts)} draft translation(s): {listed(drafts)}")
-                if folder != "dev":
-                    have = {p.relative_to(root).as_posix() for p in translated}
-                    missing = [p.relative_to(english_root).as_posix() for p in pages_under(english_root)
-                               if p.relative_to(english_root).as_posix() not in have]
-                    if missing:
-                        report.info.append(f"untranslated   {locale}: {len(missing)} guide page(s): {listed(missing)}")
+    locales: set[str] = set()
+    for guide in guides:
+        config = menu_and_config(guide)
+        english_pages = [p for p in pages if p.is_relative_to(guide) and language_of(p, guide, config) is None]
+        for locale in sorted({code for p in pages if p.is_relative_to(guide) and (code := language_of(p, guide, config))}):
+            locales.add(locale)
+            translated = [p for p in pages if p.is_relative_to(guide / locale)]
+            drafts = [p.relative_to(guide).as_posix() for p in translated if not parse_page(p).reviewed]
+            for path in translated:
+                english = guide / path.relative_to(guide / locale)
+                if not english.exists():
+                    report.errors.append(f"orphan         {rel(path)}: no English page {rel(english)}")
+                elif repo.unseen(rel(path), [rel(english)]):
+                    report.warnings.append(f"outdated       {rel(path)}: {rel(english)} changed after it")
+            if drafts:
+                report.info.append(f"unreviewed     {locale}: {len(drafts)} draft translation(s): {listed(drafts)}")
+            missing = [p.relative_to(guide).as_posix() for p in english_pages if not (guide / locale / p.relative_to(guide)).exists()]
+            if missing:
+                report.info.append(f"untranslated   {locale}: {len(missing)} page(s) of {rel(guide)}: {listed(missing)}")
 
     if changed is not None:
         undocumented = sorted(f for f in code if f in changed and f not in claimed
@@ -315,12 +384,7 @@ def main() -> None:
         if undocumented:
             report.info.append(f"undocumented   changed code no page lists: {listed(undocumented, 10)}")
 
-    for label, lines in (("ERROR ", report.errors), ("WARN  ", report.warnings), ("INFO  ", report.info)):
-        for line in lines:
-            print(f"{label} {line}")
-    print(f"{len(pages)} page(s), {len(set(locales))} translated locale(s): "
-          f"{len(report.errors)} error(s), {len(report.warnings)} warning(s)")
-    sys.exit(1 if report.errors or (a.strict and report.warnings) else 0)
+    finish(report, f"{len(pages)} page(s), {len(locales)} translated locale(s)", a.strict)
 
 
 if __name__ == "__main__":

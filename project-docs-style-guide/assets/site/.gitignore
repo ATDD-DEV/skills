@@ -1,6 +1,5 @@
 node_modules/
-build/
-.docusaurus/
-.cache-loader/
-*.zip
-npm-debug.log*
+/build/
+.vitepress/cache/
+/*.zip
+/deploy/htaccess-internal
