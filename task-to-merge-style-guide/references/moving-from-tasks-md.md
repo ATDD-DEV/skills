@@ -1,8 +1,24 @@
-# Moving from TASKS.md
+# When TASKS.md has grown too long
 
-For a project that tracks work as checkboxes in one `TASKS.md`, with IDs such as `BUG-7`. Worth it when branches keep
-conflicting in that file, when many commits touch nothing else, or when it has grown too long to read. Nothing here
-runs until the user has chosen a tracker.
+For a project that tracks work as checkboxes in one `TASKS.md`, with IDs such as `BUG-7`. Two ways out, and nothing here
+runs until the user has chosen one:
+
+- **Shorten it:** one person or a small team, and the open tasks fit on a screen or two.
+- **Move to a hosted tracker:** several people log tasks, branches keep conflicting in the file, or tasks need
+  discussion, screenshots or an assignee.
+
+## Shorten it
+
+1. **Settle open branches first**, as below: rewriting the file conflicts with every branch that edits it.
+2. **Triage** the open tasks with the user into *do*, *not now* and *never*. Only *do* stays.
+3. **Show the new list** in the form of `references/trackers/tasks-md.md`, one line each, and get a yes. Old IDs stay
+   (`BUG-7`); new tasks get the random kind.
+4. **One request** replaces the file. Its message names the last commit with the long version, because
+   `git show <commit>:TASKS.md` is where finished tasks and long notes now live. Rules or decisions written in the file are
+   not tasks: move them to the docs in the same request.
+5. **Declare it** in `CLAUDE.md` or `AGENTS.md` (`Tasks: TASKS.md`), and correct any text there that says to tick tasks.
+
+## Move to a hosted tracker
 
 1. **Settle open branches first.** Merge or finish the ones that edit `TASKS.md`; what they add would be missed.
 2. **Triage before moving.** List the open tasks with their age and sort them with the user into *do*, *not now* and

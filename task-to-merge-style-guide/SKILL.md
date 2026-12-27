@@ -1,6 +1,6 @@
 ---
 name: task-to-merge-style-guide
-description: Task-to-merge git workflow for one developer or a small team working with coding agents, on any stack, code host and issue tracker (GitHub, GitLab, Jira, Linear, or plain files in the repo). Every task lives in the project's tracker, gets one short-lived branch from the remote's main, and reaches main only through a pull or merge request that closes it. Use it whenever work is started, logged, switched or finished - "log this as a task", "open an issue", "start 42", "open a PR/MR", "is main up to date", "I committed on main by mistake", "clean up my branches", "my tree is a mess", "review this and log what you find", "move TASKS.md to issues" - and before the first edit of any fix, feature or refactor, to put the work on the right branch, even if the user does not name the workflow. Not for planning, numbering, tagging or patching a release, which is release-version-style-guide.
+description: Task-to-merge git workflow for one developer or a small team working with coding agents, on any stack, code host and issue tracker (GitHub, GitLab, Jira, Linear, or a short TASKS.md in the repo). Every task lives in the project's tracker, gets one short-lived branch from the remote's main, and reaches main only through a pull or merge request that closes it. Use it whenever work is started, logged, switched or finished - "log this as a task", "open an issue", "start 42", "open a PR/MR", "is main up to date", "I committed on main by mistake", "clean up my branches", "my tree is a mess", "review this and log what you find", "move TASKS.md to issues" - and before the first edit of any fix, feature or refactor, to put the work on the right branch, even if the user does not name the workflow. Not for planning, numbering, tagging or patching a release, which is release-version-style-guide.
 ---
 
 # Task to merge
@@ -22,7 +22,7 @@ The rules below need only Git. The commands that touch tasks and requests come f
 |---|---|
 | GitHub | `references/trackers/github.md` |
 | GitLab | `references/trackers/gitlab.md` |
-| No hosted tracker, or it must work offline: one file per task | `references/trackers/files.md` |
+| No hosted tracker, or it must work offline: a short `TASKS.md` | `references/trackers/tasks-md.md` |
 | Jira | `references/trackers/jira.md`, plus the code host's adapter |
 | Linear, Gitea, Bitbucket, anything else | `references/trackers/other.md` |
 
@@ -31,14 +31,14 @@ its `CLAUDE.md` or `AGENTS.md`:
 
 ```markdown
 ## Workflow
-- Tasks: github                 <!-- github | gitlab | jira, project KEY at SITE | files | other: how to reach it -->
+- Tasks: github                 <!-- github | gitlab | jira, project KEY at SITE | TASKS.md | other: how to reach it -->
 - Code host: github             <!-- github | gitlab | none | other -->
 - Test: make test               <!-- the command that must pass before a request -->
 ```
 
 Not declared: `triage.sh` prints the remote's host. Propose the matching adapter, get a yes, and offer to add the
 block. Never create tasks in a tracker the user has not confirmed. If a `TASKS.md` exists, keep using it the way the
-project does until the user chooses to move: `references/moving-from-tasks-md.md`.
+project does until the user chooses to shorten it or move to a tracker: `references/moving-from-tasks-md.md`.
 
 ## The core rules
 
@@ -78,12 +78,12 @@ Run `bash <skill-dir>/scripts/triage.sh .` (read-only) and report it in 3-5 line
 ## Logging tasks
 
 **Search the tracker before creating**: a duplicate costs more than the search. A task needs at
-least the problem, where it is, and what "done" looks like; `issue-report-style-guide`, if installed, decides how it is
+least the problem, where it is, and what "done" looks like (in a `TASKS.md`, one line: the problem and where); `issue-report-style-guide`, if installed, decides how it is
 written.
 
 **Reviewing code or hunting bugs:** read, collect findings, and change nothing, one-liners included. Order the
 list by priority, each with its `path:line`. In a hosted tracker, show it and create only what the user keeps. When tasks
-are files and the user asked you to log them, write the files, uncommitted, and let the user delete what they don't want. A finding nobody will act on
+live in `TASKS.md` and the user asked you to log them, add the lines, uncommitted, and let the user delete what they don't want. A finding nobody will act on
 is not a task: say it in the review instead. A long backlog is not a plan; when open tasks outgrow what gets closed,
 offer a session to close the ones that will never be done.
 

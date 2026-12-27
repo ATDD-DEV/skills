@@ -11,7 +11,7 @@ If templates already exist, compare them with these and propose the differences.
 | GitHub | `.github/ISSUE_TEMPLATE/bug.md`, starting with a block that has `name:`, `about:` and `labels:`. A form (`bug.yml`) can make fields required |
 | GitLab | `.gitlab/issue_templates/Bug.md`, on the default branch |
 | Jira | Not a file: fields and any default text are set in the project. Ask its administrator, and keep the text in the repo until then |
-| One file per task | Below the header of the task file |
+| `TASKS.md` | None: a task is one line |
 | Anything else | Check its current documentation |
 
 - **Jira has its own fields** for version, environment, severity or priority. Use them, and leave those lines out of the
