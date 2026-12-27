@@ -15,7 +15,34 @@ This project teaches Claude Code to follow good practices when it develops softw
 ## Install in a project
 
 The skills are installed in each project that uses them, not on your computer. Everyone who clones the project then has the
-same version, with nothing to install. Clone this repository once, anywhere outside your projects:
+same version, with nothing to install.
+
+### Let Claude do it
+
+Open Claude Code in the project's top folder and paste this. Use the same prompt later to bring the skills up to date.
+
+```text
+Install the ATDD-DEV skills in this project, or bring them up to date if it already has them.
+
+1. If .claude, CLAUDE.md or AGENTS.md has uncommitted changes, show me and stop.
+2. Clone all of https://github.com/ATDD-DEV/skills (no --depth) into a new temporary folder outside this project, and read
+   its README.md. If you can't clone it, stop and tell me: I may not have access.
+3. If this project already has some of the skills, run the clone's install.sh with --project and --check first.
+   Then look at the project and tell me which skills fit it, with one reason for each. Wait for my answer.
+4. Run the clone's install.sh with --project, --hook and the skills I chose. If it refuses, show me its message and stop.
+   Don't copy or change the files yourself, and don't install anything in ~/.claude.
+5. In CLAUDE.md (or AGENTS.md if that is what the project uses), add or update the one line that names the guides, without
+   "-style-guide". For example: - Style guides: django, task-workflow
+6. Run install.sh with --check, show me what changed in Git, and repeat any note the script printed. Delete the temporary
+   folder. Don't commit: I'll review it first.
+```
+
+Claude asks you which skills to install, and leaves the commit to you. You need access to this repository on GitHub; the
+people who clone your project don't. Restart Claude Code afterwards.
+
+### Do it yourself
+
+Clone this repository once, anywhere outside your projects:
 
 ```bash
 git clone https://github.com/ATDD-DEV/skills.git ~/atdd-skills
