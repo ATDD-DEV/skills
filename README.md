@@ -6,7 +6,7 @@ and if you know a better way, suggest it here so everyone benefits. They are Cla
 | Skill | What it does for you |
 |---|---|
 | [`django-style-guide`](django-style-guide/SKILL.md) | Keeps Django code clean and easy to change, with each kind of code in its own place |
-| [`security-style-guide`](security-style-guide/SKILL.md) | Reminds you of the security basics every project needs, such as keeping passwords out of the code |
+| [`security-style-guide`](security-style-guide/SKILL.md) | Helps every team, mobile, backend or web, build things that are hard to misuse, with a page for each kind of work |
 | [`issue-report-style-guide`](issue-report-style-guide/SKILL.md) | Helps you write bug reports and tasks that someone else can understand and act on without asking you |
 | [`task-workflow-style-guide`](task-workflow-style-guide/SKILL.md) | Guides you through a task step by step: create a branch, make the change, test it and open a pull request |
 | [`changelog-style-guide`](changelog-style-guide/SKILL.md) | Helps you tell users what changed in a release, in words that matter to them |
