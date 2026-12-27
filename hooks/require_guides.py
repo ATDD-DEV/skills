@@ -3,7 +3,7 @@
 
 A project opts in with one line in its CLAUDE.md or AGENTS.md. Without the line, nothing happens:
 
-    - Style guides: django, task-to-merge
+    - Style guides: django, task-workflow
 
 Then, once per session, the first action a guide covers is refused until Claude has loaded that guide. It makes Claude
 open the guide; it cannot make sure that every rule is followed.
@@ -37,10 +37,12 @@ FILES = {
     "project-docs": ["README.md", "docs/*.md"],
 }
 COMMANDS = {
-    "task-to-merge": {"branch", "commit", "request"},
+    "task-workflow": {"branch", "commit", "request"},
     "release-version": {"tag"},
     "issue-report": {"issue"},
 }
+# Guides that got another name. Projects may still ask for the old one, or hold a copy under it.
+RENAMED = {"task-to-merge": "task-workflow"}
 LINE = re.compile(r"^\s*(?:[-*]\s+)?\**style guides?\**\s*:\**\s*(.+)$", re.I | re.M)
 HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n.*?\n[ \t]*\2[ \t]*(?=\n|$)", re.S)
 
@@ -73,6 +75,11 @@ def project_of(folder):
     return next((p for p in (folder, *folder.parents) if (p / ".git").exists()), None)
 
 
+def guide_name(skill):
+    name = skill.removesuffix(SUFFIX)
+    return RENAMED.get(name, name)
+
+
 def guides_of(root):
     for name in ("CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md"):
         try:
@@ -81,17 +88,18 @@ def guides_of(root):
             continue
         if found:
             names = re.sub(r"<!--.*", "", found[1]).replace("`", "").split(",")
-            return [n.removesuffix(SUFFIX) for n in (n.strip(" .*").lower() for n in names) if n]
+            return [guide_name(n) for n in (n.strip(" .*").lower() for n in names) if n]
     return []
 
 
 def skill_file(guide, root):
     """Where the guide is installed. None when it isn't: then Claude has no way to load it."""
-    for base in (CONFIG / "skills", root / ".claude/skills"):
-        path = base / (guide + SUFFIX) / "SKILL.md"
-        if path.is_file():
-            return path
-    return None
+    return in_folder(guide, CONFIG / "skills") or in_folder(guide, root / ".claude/skills")
+
+
+def in_folder(guide, skills):
+    names = [guide, *(old for old, new in RENAMED.items() if new == guide)]
+    return next((path for name in names if (path := skills / (name + SUFFIX) / "SKILL.md").is_file()), None)
 
 
 # --- what Claude is about to do ---
@@ -221,7 +229,7 @@ def note(path, guides):
 def remember(event, skill):
     guide = skill.split(":")[-1].lstrip("/")
     if guide.endswith(SUFFIX):
-        note(record_of(event), [guide.removesuffix(SUFFIX)])
+        note(record_of(event), [guide_name(guide)])
 
 
 # --- the hook ---
@@ -242,7 +250,7 @@ def answer(event):
         have = lines_of(record_of(event)) if need else set()
         missing = {g: skill_file(g, root) for g, root in need.items() if g not in have}
         absent = [g + SUFFIX for g, path in missing.items() if path is None]
-        first = {g + SUFFIX: path for g, path in missing.items() if path}
+        first = {path.parent.name: path for path in missing.values() if path}
         if first:
             return {"hookSpecificOutput": {
                 "hookEventName": "PreToolUse", "permissionDecision": "deny",
@@ -281,9 +289,9 @@ def change_project(project, add):
             copy.write_bytes(Path(__file__).read_bytes())
         guides = guides_of(project)
         if not guides:
-            print("note: CLAUDE.md names no guides yet, so nothing is enforced. Add a line such as: - Style guides: django, task-to-merge")
+            print("note: CLAUDE.md names no guides yet, so nothing is enforced. Add a line such as: - Style guides: django, task-workflow")
         for guide in guides:
-            if not (project / ".claude/skills" / (guide + SUFFIX) / "SKILL.md").is_file():
+            if not in_folder(guide, project / ".claude/skills"):
                 print(f"note: {guide}{SUFFIX} is not in .claude/skills, so it is not enforced for a teammate who doesn't have it")
     else:
         copy.unlink(missing_ok=True)

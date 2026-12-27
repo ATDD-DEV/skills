@@ -2,7 +2,7 @@
 
 Use this when the user wants to plan a release ahead, change one midway, or asks what is left. A release is a milestone in
 the project's tracker, or its equivalent (a fix version in Jira, a `[1.4]` mark in `TASKS.md`), so progress is a query,
-never a second list to maintain. `task-to-merge-style-guide`, if installed, has the commands for each tracker.
+never a second list to maintain. `task-workflow-style-guide`, if installed, has the commands for each tracker.
 
 ## Planning
 

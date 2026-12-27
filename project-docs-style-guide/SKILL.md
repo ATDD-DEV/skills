@@ -123,7 +123,7 @@ password. With another tool, check the output itself: search the built files for
 - Don't rewrite pages the task didn't touch. Name the wrong ones you noticed.
 - Write a translation only when asked, and mark it `reviewed: false` until a native speaker has read it.
 - Don't add a tool, package or CI job the user didn't ask for.
-- Commits, branches and requests follow `task-to-merge-style-guide`, if installed.
+- Commits, branches and requests follow `task-workflow-style-guide`, if installed.
 
 ## Reference files
 

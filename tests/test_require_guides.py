@@ -18,9 +18,9 @@ class Base(unittest.TestCase):
         self.tmp = Path(tmp.name).resolve()
         self.env = {**{k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "CLAUDE_", "XDG_"))}, "HOME": str(self.tmp / "home")}
         self.claude = self.tmp / "home/.claude"
-        for guide in ("django", "task-to-merge", "changelog", "release-version"):
+        for guide in ("django", "task-workflow", "changelog", "release-version"):
             self.write(self.claude / f"skills/{guide}-style-guide/SKILL.md", "x")
-        self.project = self.make("my shop", "# Shop\n\n- Style guides: django, `task-to-merge-style-guide`, changelog  <!-- x -->\n")
+        self.project = self.make("my shop", "# Shop\n\n- Style guides: django, `task-workflow-style-guide`, changelog  <!-- x -->\n")
 
     def write(self, path, text):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -66,7 +66,7 @@ class TestEdits(Base):
         self.assertEqual(self.refused("Edit", view, session="s2"), ["django"])
 
     def test_other_guides_do_not_count(self):
-        self.load("task-to-merge-style-guide")
+        self.load("task-workflow-style-guide")
         self.load("graphify")
         self.assertEqual(self.refused("Edit", self.project / "a.py"), ["django"])
 
@@ -93,6 +93,26 @@ class TestEdits(Base):
         self.write(tree / ".git", "gitdir: elsewhere\n")
         self.write(tree / "CLAUDE.md", "- Style guide: django\n")
         self.assertEqual(self.refused("Edit", tree / "a.py"), ["django"])
+
+
+class TestRenamed(Base):
+    """task-to-merge became task-workflow. Projects that still use the old name must stay covered."""
+
+    def test_a_project_that_asks_for_the_old_name(self):
+        for number, name in enumerate(("task-to-merge", "`task-to-merge-style-guide`")):
+            old = self.make(f"old-{number}", f"- Style guides: {name}\n")
+            self.assertEqual(self.refused("Bash", "git commit -m x", cwd=old, session=name), ["task-workflow"])
+            self.load("task-workflow-style-guide", session=name)
+            self.assertEqual(self.refused("Bash", "git commit -m x", cwd=old, session=name), [])
+
+    def test_a_project_with_only_the_old_copy(self):
+        shutil.rmtree(self.claude / "skills/task-workflow-style-guide")
+        for number, asked in enumerate(("task-to-merge", "task-workflow")):
+            old = self.make(f"old-{number}", f"- Style guides: {asked}\n")
+            self.write(old / ".claude/skills/task-to-merge-style-guide/SKILL.md", "x")
+            self.assertEqual(self.refused("Bash", "git commit -m x", cwd=old, session=asked), ["task-to-merge"])
+            self.load("task-to-merge-style-guide", session=asked)
+            self.assertEqual(self.refused("Bash", "git commit -m x", cwd=old, session=asked), [])
 
 
 class TestLoading(Base):
@@ -137,7 +157,7 @@ class TestCommands(Base):
                         "if true; then git commit -m x; fi", "git commit -F - <<'E'\nDon't stop\nE", "(git commit -m x)", "git status\ngit commit -m x",
                         "git commit -m \"open quote", "/usr/bin/git commit -m x", "git add . \\\n  && git commit -m x"):
             with self.subTest(command):
-                self.assertEqual(self.refused("Bash", command), ["task-to-merge"])
+                self.assertEqual(self.refused("Bash", command), ["task-workflow"])
 
     def test_commands_that_do_not(self):
         for command in ("git status", "git log --grep commit", "ls", "echo git commit", "git switch main", "git tag", "git checkout main", "gh pr list",
@@ -148,14 +168,14 @@ class TestCommands(Base):
     def test_the_project_the_command_works_in(self):
         plain = self.make("plain", "")
         for command in (f"cd '{self.project}' && git commit -m x", f"git -C '{self.project}' commit -m x", f"cd / ; cd '{self.project}'; git commit -m x"):
-            self.assertEqual(self.refused("Bash", command, cwd=plain), ["task-to-merge"], command)
+            self.assertEqual(self.refused("Bash", command, cwd=plain), ["task-workflow"], command)
         self.assertEqual(self.refused("Bash", f"cd '{plain}' && git commit -m x"), [])
-        self.assertEqual(self.refused("Bash", 'cd "$DIR" && git commit -m x'), ["task-to-merge"])  # unknown folder: the current one counts
+        self.assertEqual(self.refused("Bash", 'cd "$DIR" && git commit -m x'), ["task-workflow"])  # unknown folder: the current one counts
 
     def test_a_commit_covers_files_changed_from_the_shell(self):
-        self.load("task-to-merge-style-guide")
+        self.load("task-workflow-style-guide")
         self.assertEqual(self.refused("Bash", "sed -i s/a/b/ notes.txt && git commit -am x"), [])
-        self.assertEqual(self.refused("Bash", "sed -i s/0/1/ shop/models.py && git commit -qam x", session="one"), ["django", "task-to-merge"])
+        self.assertEqual(self.refused("Bash", "sed -i s/0/1/ shop/models.py && git commit -qam x", session="one"), ["django", "task-workflow"])
         self.assertEqual(self.refused("Bash", "cat > shop/views.py <<'E'\nx = 1\nE", agent_id="helper"), [])
         self.assertEqual(self.refused("Bash", "git switch -c fix/1-a"), [])
         self.assertEqual(self.refused("Bash", "git add -A && git commit -m x"), ["django"])
@@ -250,7 +270,7 @@ class TestInProject(Base):
 
     def setUp(self):
         super().setUp()
-        self.write(self.project / ".claude/skills/task-to-merge-style-guide/SKILL.md", "x")
+        self.write(self.project / ".claude/skills/task-workflow-style-guide/SKILL.md", "x")
         self.out = self.run_it("install", self.project)
         shutil.rmtree(self.tmp / "home")
         self.clone = self.tmp / "a teammate's clone"
@@ -283,8 +303,8 @@ class TestInProject(Base):
     def test_works_from_the_clone_alone(self):
         reply = self.fire()["hookSpecificOutput"]
         self.assertEqual(reply["permissionDecision"], "deny")
-        self.assertIn(str(self.clone / ".claude/skills/task-to-merge-style-guide/SKILL.md"), reply["permissionDecisionReason"])
-        self.fire("PostToolUse", tool_name="Skill", tool_input={"skill": "task-to-merge-style-guide"})
+        self.assertIn(str(self.clone / ".claude/skills/task-workflow-style-guide/SKILL.md"), reply["permissionDecisionReason"])
+        self.fire("PostToolUse", tool_name="Skill", tool_input={"skill": "task-workflow-style-guide"})
         self.assertEqual(self.fire(), {})
         self.assertIn("deny", json.dumps(self.fire(tool_name="PowerShell", session_id="windows")))
 

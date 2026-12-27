@@ -1,9 +1,9 @@
 ---
-name: task-to-merge-style-guide
-description: Task-to-merge git workflow for one developer or a small team working with coding agents, on any stack, code host and issue tracker (GitHub, GitLab, Jira, Linear, or a short TASKS.md in the repo). Every task lives in the project's tracker, gets one short-lived branch from the remote's main, and reaches main only through a pull or merge request that closes it. Use it whenever work is started, logged, switched or finished - "log this as a task", "open an issue", "start 42", "open a PR/MR", "is main up to date", "I committed on main by mistake", "clean up my branches", "my tree is a mess", "review this and log what you find", "move TASKS.md to issues" - and before the first edit of any fix, feature or refactor, to put the work on the right branch, even if the user does not name the workflow. Not for planning, numbering, tagging or patching a release, which is release-version-style-guide.
+name: task-workflow-style-guide
+description: Task and git workflow, from logged task to merged request, for one developer or a small team working with coding agents, on any stack, code host and issue tracker (GitHub, GitLab, Jira, Linear, or a short TASKS.md in the repo). Every task lives in the project's tracker, gets one short-lived branch from the remote's main, and reaches main only through a pull or merge request that closes it. Use it whenever work is started, logged, switched or finished - "log this as a task", "open an issue", "start 42", "open a PR/MR", "is main up to date", "I committed on main by mistake", "clean up my branches", "my tree is a mess", "review this and log what you find", "move TASKS.md to issues" - and before the first edit of any fix, feature or refactor, to put the work on the right branch, even if the user does not name the workflow. Not for planning, numbering, tagging or patching a release, which is release-version-style-guide.
 ---
 
-# Task to merge
+# Task workflow
 
 One pipeline. Each step hands the next a **task ID**, and the tracker, not a file on a branch, says what is open:
 
