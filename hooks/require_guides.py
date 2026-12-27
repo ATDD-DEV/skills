@@ -141,9 +141,20 @@ def git_actions(command, cwd):
 
 
 def changed_files(root):
-    out = subprocess.run(["git", "-c", "core.fsmonitor=false", "-c", "core.quotepath=off", "status", "--porcelain", "-uall", "--no-renames"],
-                         cwd=root, capture_output=True, text=True, timeout=10)
-    return [line[3:].strip('"') for line in out.stdout.splitlines()]
+    """Files that differ from the last commit. Runs no program that the repository's own Git settings name: this happens
+    before the user has approved Claude's command, and the project may be a clone of someone else's."""
+    def git(*args):
+        return subprocess.run(["git", "--no-optional-locks", *args], cwd=root, capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL, timeout=6).stdout
+
+    filters = [n for n in git("config", "-z", "--name-only", "--get-regexp", r"^filter\..*\.(clean|smudge|process|required)$").split("\0") if n]
+    if any("=" in name for name in filters):
+        return []  # -c can't switch these off; the file names in the command still count
+    settings = ["core.fsmonitor=false", f"core.hooksPath={os.devnull}", "core.quotepath=off",
+                *(name + ("=false" if name.endswith(".required") else "=") for name in filters)]
+    out = git(*(part for setting in settings for part in ("-c", setting)),
+              "status", "--porcelain", "-uall", "--no-renames", "--ignore-submodules=all")
+    return [line[3:].strip('"') for line in out.splitlines()]
 
 
 def wanted(event):
