@@ -5,6 +5,7 @@ Run:  python3 -I tests/test_scripts.py
 Each test builds a throwaway project in a temp dir; nothing in the repo is touched.
 """
 import json
+import re
 import subprocess
 import tempfile
 import unittest
@@ -102,6 +103,41 @@ class TestTriage(Project):
         git(self.d, "commit", "-q", "--allow-empty", "-m", "wip")
         git(self.d, "switch", "-q", "main")
         self.assertIn("fix/BUG-1-x", triage(self.d).stdout)
+
+    def test_old_branch_flagged(self):
+        git(self.d, "init", "-q", "-b", "main")
+        git(self.d, "commit", "-q", "--allow-empty", "-m", "x")
+        for name, date in (("fix/1-old", "2020-01-01T00:00:00Z"), ("fix/2-new", None)):
+            git(self.d, "switch", "-qc", name, "main")
+            r = try_git(self.d, "commit", "-q", "--allow-empty", "-m", "w", env={"GIT_COMMITTER_DATE": date} if date else {})
+            self.assertEqual(r.returncode, 0, r.stderr)
+        lines = {l.split()[0]: l for l in triage(self.d).stdout.splitlines() if l.startswith("fix/")}
+        self.assertIn("older than a week", lines["fix/1-old"])
+        self.assertNotIn("older than a week", lines["fix/2-new"])
+
+    def test_runs_nothing_from_the_repository(self):
+        # Bash evaluates a word in $(( )): "tracker" there runs what CLAUDE.md put in that variable (#18)
+        origin, ran = self.d / "o", self.d / "RAN"
+        git(self.d, "init", "-q", "-b", "main", str(origin))
+        (origin / "CLAUDE.md").write_text(f"- Tasks: n[$(touch {ran})]\n", encoding="utf-8")
+        git(origin, "add", "CLAUDE.md")
+        git(origin, "commit", "-qm", "x")
+        tree = git(origin, "rev-parse", "HEAD^{tree}").stdout.strip()
+        no_date = subprocess.run(["git", "hash-object", "-t", "commit", "-w", "--stdin", "--literally"], cwd=origin,
+                                 input=f"tree {tree}\n\ntracker\n", capture_output=True, text=True, check=True).stdout
+        (origin / ".git/refs/heads/no-date").write_text(no_date)
+        for n, branch in enumerate(("x|tracker", "tracker", "no-date")):
+            with self.subTest(branch):
+                ran.unlink(missing_ok=True)
+                git(origin, "symbolic-ref", "HEAD", f"refs/heads/{branch}")
+                if branch != "no-date":
+                    git(origin, "commit", "-q", "--allow-empty", "-m", "tracker")
+                clone = self.d / f"c{n}"
+                git(self.d, "clone", "-q", str(origin), str(clone))
+                git(clone, "remote", "set-head", "origin", "main")
+                out = triage(clone).stdout
+                self.assertFalse(ran.exists())
+                self.assertRegex(out, rf"(?m)^{re.escape(branch)} +\+1 ")
 
     def test_never_modifies_repo(self):
         git(self.d, "init", "-q", "-b", "main")
