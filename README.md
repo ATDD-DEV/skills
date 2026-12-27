@@ -43,6 +43,28 @@ the project, is newer than your clone, or would be ignored by the project's `.gi
 - **Your personal skill wins** over the project's copy with the same name. `--check` says when the two differ.
 - If the project formats or lints every file, leave out `.claude/skills`: a reformatted copy counts as edited.
 
+## Make Claude open the guides
+
+Claude decides by itself when to load a skill, and sometimes doesn't. Say in the project's `CLAUDE.md` or `AGENTS.md` which
+ones apply. This line is often enough:
+
+```markdown
+- Style guides: django, task-to-merge
+```
+
+To enforce it, add the hook to your own Claude settings, once per computer:
+
+```bash
+python3 hooks/require_guides.py install       # keeps a backup; "uninstall" takes it out again
+```
+
+In a project with that line, the first edit, commit or pull request that a guide covers is refused until Claude has loaded
+the guide, once per session. Projects without the line are not affected, and a guide that isn't installed never blocks.
+
+- It makes Claude open the guide. It can't make sure that every rule is followed.
+- Files changed by a shell command are checked at the commit, not before.
+- It needs Python 3.9 or later. Keep the clone: your settings point into it.
+
 ## Older skills
 
 If you have the older `dz-django-style-guide`, `dz-flutter-style-guide` or `dz-git-workflow` skills, remove them from
