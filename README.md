@@ -2,14 +2,15 @@
 
 Claude Code skills for how ATDD-DEV writes Django and Flutter code, and how work moves from task to release.
 
-| Skill | What it covers |
+| Skill | What it does for you |
 |---|---|
-| [`changelog-style-guide`](changelog-style-guide/SKILL.md) | Changelogs and release notes on any stack: what earns an entry, how a bullet is built, where breaking changes go, with a checker |
-| [`django-style-guide`](django-style-guide/SKILL.md) | Django and Wagtail: thin models, forms and views, business logic in `services.py`, templates split into partials |
-| [`release-version-style-guide`](release-version-style-guide/SKILL.md) | Planning a release, version numbers, tags, patches to old versions and withdrawals on any stack, with a pre-tag check |
-| [`flutter-style-guide`](flutter-style-guide/SKILL.md) | Flutter with bloc/cubit: cubits own each flow and reach the UI through interfaces, plus code style, testing and engineering practice |
-| [`project-docs-style-guide`](project-docs-style-guide/SKILL.md) | Project docs written from the code with any tool, a checker for pages the code has outgrown, and a ready VitePress setup: separate user and developer guides, with safe uploads |
-| [`task-workflow-style-guide`](task-workflow-style-guide/SKILL.md) | From task to merge on any stack: tasks in GitHub, GitLab, Jira, another tracker or a short `TASKS.md`, one branch per task, `main` changed only by pull or merge request |
+| [`django-style-guide`](django-style-guide/SKILL.md) | Keeps Django and Wagtail code clean and easy to change, with each kind of code in its own place |
+| [`flutter-style-guide`](flutter-style-guide/SKILL.md) | Keeps Flutter apps easy to test and change, by separating what the screen shows from what the app does |
+| [`issue-report-style-guide`](issue-report-style-guide/SKILL.md) | Helps you write bug reports and tasks that someone else can understand and act on without asking you |
+| [`task-workflow-style-guide`](task-workflow-style-guide/SKILL.md) | Takes a piece of work from task to merged code, one branch at a time, so nothing gets lost or mixed up |
+| [`changelog-style-guide`](changelog-style-guide/SKILL.md) | Helps you tell users what changed in a release, in words that matter to them |
+| [`release-version-style-guide`](release-version-style-guide/SKILL.md) | Helps you choose the next version number and release it safely, or take back a bad release |
+| [`project-docs-style-guide`](project-docs-style-guide/SKILL.md) | Helps you write guides for users and developers, and shows which pages are out of date |
 
 ## Install for yourself
 
