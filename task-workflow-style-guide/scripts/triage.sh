@@ -68,7 +68,8 @@ echo; echo "== stashes";   git stash list | head -10; [ -z "$(git stash list)" ]
 echo; echo "== local branches not merged into $ref"
 if [ "$base" != "(unknown)" ]; then
   now=$(date +%s); live=0; merged=0
-  while IFS='|' read -r b ts when subj; do
+  # Tab: Git refuses it in a branch name. A commit without a date still shifts the fields, so ts can be any text.
+  while IFS=$'\t' read -r b ts when subj; do
     [ "$b" = "$base" ] && continue
     if git merge-base --is-ancestor "$b" "$ref" 2>/dev/null; then
       [ "$b" != "$cur" ] && merged=$((merged + 1))
@@ -76,9 +77,10 @@ if [ "$base" != "(unknown)" ]; then
     fi
     live=$((live + 1))
     ahead=$(git rev-list --count "$ref..$b")
-    age=""; [ $(( (now - ts) / 86400 )) -ge 7 ] && age="   !! older than a week"
+    # Only digits may reach $(( )): it runs commands hidden in anything else
+    age=""; case "$ts" in ''|*[!0-9]*) ;; *) [ $(( (now - 10#$ts) / 86400 )) -ge 7 ] && age="   !! older than a week" ;; esac
     printf '%-40s +%-3s %-14s %s%s\n' "$b" "$ahead" "$when" "$subj" "$age"
-  done < <(git for-each-ref --format='%(refname:short)|%(committerdate:unix)|%(committerdate:relative)|%(subject)' refs/heads)
+  done < <(git for-each-ref --format='%(refname:short)%09%(committerdate:unix)%09%(committerdate:relative)%09%(subject)' refs/heads)
   [ "$live" -eq 0 ] && echo "none"
   [ "$live" -gt 3 ] && echo "!! $live live branches (limit about 3): finish, split or delete some"
   [ "$merged" -gt 0 ] && echo "$merged merged branch(es) not deleted: git branch --merged $ref"
