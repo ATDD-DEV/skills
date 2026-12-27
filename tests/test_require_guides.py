@@ -16,7 +16,8 @@ class Base(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name).resolve()
-        self.env = {**{k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "CLAUDE_", "XDG_"))}, "HOME": str(self.tmp / "home")}
+        home = str(self.tmp / "home")  # Python on Windows reads USERPROFILE, not HOME: without it, "install" changes your own settings
+        self.env = {**{k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "CLAUDE_", "XDG_"))}, "HOME": home, "USERPROFILE": home}
         self.claude = self.tmp / "home/.claude"
         for guide in ("django", "task-workflow", "changelog", "release-version"):
             self.write(self.claude / f"skills/{guide}-style-guide/SKILL.md", "x")
