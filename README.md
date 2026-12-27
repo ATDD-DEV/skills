@@ -11,7 +11,7 @@ Claude Code skills for how ATDD-DEV writes Django and Flutter code, and how work
 | [`project-docs-style-guide`](project-docs-style-guide/SKILL.md) | Project docs written from the code with any tool, a checker for pages the code has outgrown, and a ready Docusaurus site with safe uploads |
 | [`task-to-merge-style-guide`](task-to-merge-style-guide/SKILL.md) | Task to merge on any stack: tasks in GitHub, GitLab, Jira, another tracker or plain files, one branch per task, `main` changed only by pull or merge request |
 
-## Install
+## Install for yourself
 
 ```bash
 git clone https://github.com/ATDD-DEV/skills.git ~/atdd-skills
@@ -23,6 +23,27 @@ folder unless you pass `--force`, which keeps a backup; an existing link with th
 Restart Claude Code afterwards. Keep the clone: the links point into it.
 
 To update, run `git pull` in the clone. Run `install.sh` again only when a skill has been added.
+
+## Share with a team
+
+Skills in `~/.claude/skills` exist on your computer only. To give them to everyone who works on a project, copy the ones it
+needs into the project and commit them:
+
+```bash
+./install.sh --project ~/my-project task-to-merge-style-guide django-style-guide
+./install.sh --project ~/my-project --check     # is any copy behind, edited or missing? changes nothing
+./install.sh --project ~/my-project             # bring the copies up to date
+```
+
+Run `git pull` in the clone first. The script never commits, and stops without changing anything when a copy was edited in
+the project, is newer than your clone, or would be ignored by the project's `.gitignore`.
+
+- **Everyone who can read the project can read the copies**, clients included.
+- **Change a skill here, not in the project.** Then update the copies, through a pull request in each project.
+- **Your personal skill wins** over the project's copy with the same name. `--check` says when the two differ.
+- If the project formats or lints every file, leave out `.claude/skills`: a reformatted copy counts as edited.
+
+## Older skills
 
 If you have the older `dz-django-style-guide`, `dz-flutter-style-guide` or `dz-git-workflow` skills, remove them from
 `~/.claude/skills` first. They cover the same work, so Claude could load either copy.
@@ -36,4 +57,5 @@ After changing a skill's scripts, run its tests:
 
 ```bash
 python3 -m unittest discover -s <skill>/tests
+python3 -m unittest discover -s tests            # after changing install.sh
 ```
