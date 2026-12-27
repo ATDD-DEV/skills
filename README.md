@@ -9,7 +9,7 @@ Claude Code skills for how ATDD-DEV writes Django and Flutter code, and how work
 | [`release-version-style-guide`](release-version-style-guide/SKILL.md) | Planning a release, version numbers, tags, patches to old versions and withdrawals on any stack, with a pre-tag check |
 | [`flutter-style-guide`](flutter-style-guide/SKILL.md) | Flutter with bloc/cubit: cubits own each flow and reach the UI through interfaces, plus code style, testing and engineering practice |
 | [`project-docs-style-guide`](project-docs-style-guide/SKILL.md) | Project docs written from the code with any tool, a checker for pages the code has outgrown, and a ready VitePress setup: separate user and developer guides, with safe uploads |
-| [`task-to-merge-style-guide`](task-to-merge-style-guide/SKILL.md) | Task to merge on any stack: tasks in GitHub, GitLab, Jira, another tracker or a short `TASKS.md`, one branch per task, `main` changed only by pull or merge request |
+| [`task-workflow-style-guide`](task-workflow-style-guide/SKILL.md) | From task to merge on any stack: tasks in GitHub, GitLab, Jira, another tracker or a short `TASKS.md`, one branch per task, `main` changed only by pull or merge request |
 
 ## Install for yourself
 
@@ -30,7 +30,7 @@ Skills in `~/.claude/skills` exist on your computer only. To give them to everyo
 needs into the project and commit them:
 
 ```bash
-./install.sh --project ~/my-project task-to-merge-style-guide django-style-guide
+./install.sh --project ~/my-project task-workflow-style-guide django-style-guide
 ./install.sh --project ~/my-project --check     # is any copy behind, edited or missing? changes nothing
 ./install.sh --project ~/my-project             # bring the copies up to date
 ```
@@ -49,13 +49,13 @@ Claude decides by itself when to load a skill, and sometimes doesn't. Say in the
 ones apply. This line is often enough:
 
 ```markdown
-- Style guides: django, task-to-merge
+- Style guides: django, task-workflow
 ```
 
 To enforce it, put the hook in the project. Everyone who clones it then has it, with nothing to install:
 
 ```bash
-./install.sh --project ~/my-project --hook task-to-merge-style-guide django-style-guide
+./install.sh --project ~/my-project --hook task-workflow-style-guide django-style-guide
 ```
 
 That adds two files next to the copied skills, `.claude/hooks/require_guides.py` and `.claude/settings.json`. The first edit,
@@ -81,6 +81,16 @@ the older entry blocks every action when the script is missing.
 
 If you have the older `dz-django-style-guide`, `dz-flutter-style-guide` or `dz-git-workflow` skills, remove them from
 `~/.claude/skills` first. They cover the same work, so Claude could load either copy.
+
+`task-to-merge-style-guide` is now called `task-workflow-style-guide`. After pulling, remove the old link and add the new one:
+
+```bash
+rm ~/.claude/skills/task-to-merge-style-guide
+./install.sh
+```
+
+In a project that has a copy, delete `.claude/skills/task-to-merge-style-guide`, run `./install.sh --project DIR
+task-workflow-style-guide`, and use the new name in its `CLAUDE.md`. Until then the hook accepts the old name.
 
 ## Add or change a skill
 
