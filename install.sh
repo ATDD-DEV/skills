@@ -95,7 +95,6 @@ hook_file=".claude/hooks/require_guides.py"
 hook_hash() { LC_ALL=C tr -d '\r' < "$1" | git -C "$repo" hash-object --stdin; }
 hook_state() {
   local copy="$project/$hook_file" now
-  [ ! -L "$copy" ] || { echo edited; return; }
   [ -f "$copy" ] || { echo absent; return; }
   now="$(hook_hash "$copy")"
   if [ "$now" = "$(hook_hash "$stage/require_guides.py")" ]; then echo current
@@ -131,8 +130,11 @@ project_skills() {
   done
 
   local hooked=""
-  [ ! -e "$project/$hook_file" ] || hook=1
+  if [ -e "$project/$hook_file" ] || [ -L "$project/$hook_file" ]; then hook=1; fi
   if [ $hook -eq 1 ]; then
+    for name in .claude/hooks .claude/settings.json "$hook_file"; do
+      [ ! -L "$project/$name" ] || die "$name is a link in this project: it would not reach the team"
+    done
     git -C "$repo" show HEAD:hooks/require_guides.py > "$stage/require_guides.py" 2>/dev/null || die "this clone has no hook"
     hooked="$(hook_state)"
   fi

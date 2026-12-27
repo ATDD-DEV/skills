@@ -320,6 +320,27 @@ class TestInProject(Base):
                 self.write(folder / f"{module}.py", "raise SystemExit('planted module ran')")
         self.assertIn("deny", json.dumps(self.fire()))
 
+    def test_links_are_refused_and_nothing_outside_is_touched(self):
+        for number, link in enumerate((".claude", ".claude/hooks", ".claude/settings.json", ".claude/hooks/require_guides.py")):
+            for target in ("folder", "file", "nothing"):
+                with self.subTest(link=link, target=target):
+                    other = self.make(f"other-{number}-{target}", "- Style guides: a\n")
+                    outside = self.tmp / f"outside-{number}-{target}"
+                    if target == "folder":
+                        self.write(outside / "settings.json", "{}")
+                        self.write(outside / "require_guides.py", "mine")
+                    elif target == "file":
+                        self.write(outside, "{}")
+                    (other / link).parent.mkdir(parents=True, exist_ok=True)
+                    (other / link).symlink_to(outside)
+                    before = sorted((str(p), p.read_text()) for p in [outside, *outside.rglob("*")] if p.is_file())
+                    for word in ("install", "uninstall"):
+                        out = subprocess.run([sys.executable, str(HOOK), word, str(other)], capture_output=True, text=True, env=self.env)
+                        self.assertEqual((out.returncode, "is a link" in out.stderr), (1, True), out.stderr)
+                    self.assertEqual(sorted((str(p), p.read_text()) for p in [outside, *outside.rglob("*")] if p.is_file()), before)
+                    self.assertTrue((other / link).is_symlink())
+                    self.assertEqual(outside.exists(), target != "nothing")
+
     def test_other_settings_stay_and_uninstall_takes_out_only_ours(self):
         other = self.make("other", "# Nothing\n")
         mine = {"permissions": {"allow": ["Bash(ls)"]}, "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "mine.sh"}]}]}}

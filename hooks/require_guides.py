@@ -271,6 +271,9 @@ def change_project(project, add):
     if not (project / ".git").exists():
         sys.exit(f"{project} is not the top folder of a Git project")
     copy = project / IN_PROJECT
+    for path in (project / ".claude", copy.parent, project / ".claude/settings.json", copy):
+        if path.is_symlink():  # it would change a file outside the project, and mean nothing on a teammate's computer
+            sys.exit(f"{path} is a link; nothing was changed")
     change_settings(add, project)
     if add:
         copy.parent.mkdir(parents=True, exist_ok=True)

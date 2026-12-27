@@ -253,6 +253,17 @@ class TestHook(Base):
         self.write(self.project / ".gitignore", ".claude/*\n!.claude/skills/\n!.claude/hooks/\n!.claude/settings.json\n")
         self.to_project("--hook", "a-style-guide")
 
+    def test_links_are_refused_before_anything_is_copied(self):
+        for name in ("hooks", "settings.json", "hooks/require_guides.py"):
+            with self.subTest(name):
+                outside = self.write(self.tmp / "outside", "mine")
+                link = self.project / ".claude" / name
+                link.parent.mkdir(parents=True, exist_ok=True)
+                link.symlink_to(outside)
+                self.assertIn("is a link", self.to_project("--hook", "a-style-guide", code=2))
+                self.assertEqual((outside.read_text(), self.copies.exists()), ("mine", False))
+                link.unlink()
+
     def test_needs_a_project(self):
         self.run_it("--hook", code=2)
 
