@@ -24,7 +24,12 @@ esac
 top=$(git rev-parse --show-toplevel)
 tracker=$(grep -hsiE '^[-*] *tasks:' "$top/CLAUDE.md" "$top/AGENTS.md" | head -1 | sed -E 's/^[-*] *[Tt]asks: *//' | cut -c1-120)
 echo "== remote host: $host   tasks: ${tracker:-not declared (SKILL.md, \"Where tasks live\")}"
-[ -z "$tracker" ] && [ -n "$(git ls-files -- '*TASKS.md' | head -1)" ] && echo "   a TASKS.md exists: references/moving-from-tasks-md.md"
+list=$(git ls-files --full-name -- ':/TASKS.md' ':/**/TASKS.md' | head -1); long=0
+[ -n "$list" ] && [ -f "$top/$list" ] && long=$(wc -l < "$top/$list" | tr -d ' ')
+if [ -z "$tracker" ]; then [ -n "$list" ] && echo "   $list exists ($long lines): references/moving-from-tasks-md.md"
+elif printf '%s' "$tracker" | grep -qi '^`*TASKS\.md' && [ "$long" -gt 50 ]; then
+  echo "!! $list has $long lines; it is for open tasks, one line each (references/moving-from-tasks-md.md)"
+fi
 git rev-parse --verify HEAD >/dev/null 2>&1 || { echo "(no commits yet)"; git status -s; exit 0; }
 
 for s in MERGE_HEAD REBASE_HEAD CHERRY_PICK_HEAD; do

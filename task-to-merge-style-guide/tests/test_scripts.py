@@ -297,11 +297,21 @@ class TestTriageAgainstOrigin(Project):
         self.assertIn("tasks: not declared", triage(work).stdout)
         (work / "TASKS.md").write_text("- [ ] **BUG-1** a\n")
         git(work, "add", "TASKS.md")
-        self.assertIn("a TASKS.md exists", triage(work).stdout)
+        self.assertIn("TASKS.md exists (1 lines)", triage(work).stdout)
         (work / "CLAUDE.md").write_text("## Workflow\n- Tasks: gitlab\n")
         out = triage(work).stdout
         self.assertIn("tasks: gitlab", out)
-        self.assertNotIn("a TASKS.md exists", out)
+        self.assertNotIn("TASKS.md exists", out)
+
+    def test_long_task_list_flagged(self):
+        work = self.clone_with_origin()
+        (work / "CLAUDE.md").write_text("## Workflow\n- Tasks: TASKS.md\n")
+        for lines, flagged in ((30, False), (51, True)):
+            (work / "TASKS.md").write_text("- T-3f9a1c fix: a\n" * lines)
+            git(work, "add", "TASKS.md")
+            self.assertEqual("!! TASKS.md has" in triage(work).stdout, flagged, lines)
+        (work / "sub").mkdir()
+        self.assertIn("!! TASKS.md has 51 lines", triage(work / "sub").stdout)
 
     def test_merged_branch_counted_not_listed(self):
         work = self.clone_with_origin()

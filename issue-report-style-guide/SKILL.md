@@ -58,8 +58,8 @@ when the tracker has fields for them.
 one line and a screenshot. A bug found by reading needs a title and about four lines: where, what goes wrong and when,
 what should happen, and that nobody has seen it happen. Leave out headings with nothing under them.
 
-**In a list that already exists** (a `TASKS.md`, a table), match its entries: if they are one line, yours is one line. Where
-the file goes, its fields and its ID come from `task-to-merge-style-guide`, if installed.
+**In a list** (a `TASKS.md`, a table), write one line: what goes wrong and where. If its entries have another form, match
+them. The ID, and where the details go, come from `task-to-merge-style-guide`, if installed.
 
 ## Seen, or guessed
 
@@ -130,8 +130,8 @@ quotes, translated below if needed, and mark what is still unknown instead of ma
 
 ## Rails for agents
 
-- **"Log this" or "write a ticket" is a yes for that one report: file it, then show it.** When tasks are files in the
-  repo, write the file and leave it uncommitted. In a hosted tracker, create it if you were asked to log or open it; if
+- **"Log this" or "write a ticket" is a yes for that one report: file it, then show it.** When tasks live in
+  the repo, write it there and leave it uncommitted. In a hosted tracker, create it if you were asked to log or open it; if
   you were asked only for the text, give the text. Don't hold it back for missing facts: write "unknown" and put the
   questions after it.
 - **Get a yes first** when it notifies people beyond that one report (several at once in a hosted tracker, comments,

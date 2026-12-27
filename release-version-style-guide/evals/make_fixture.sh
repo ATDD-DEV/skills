@@ -20,12 +20,13 @@ hotfix-old-version)
   w wishlist.py $'# half-built'; commit "Start the wishlist"
   w app.py $'def total(o):\n    return round(o.total, 2)'; commit "Round order totals" ;;
 scope-change-mid-release)
-  w CLAUDE.md $'# Shop\n\n## Workflow\n- Tasks: files\n- Code host: github'
-  task() { w "tasks/$1.md" $'---\n'"title: $2"$'\n'"status: $3"$'\n'"release: $4"$'\n---'; }
-  task T-a70001-checkout "Checkout with card payment" open launch
-  task T-a70002-order-mail "Order confirmation email" open launch
-  task T-a70003-stock-race "Two checkouts can sell the last item twice" done launch
-  task T-a70004-wishlist "Wishlist" open none
+  w CLAUDE.md $'# Shop\n\n## Workflow\n- Tasks: TASKS.md\n- Code host: github'
+  l='- T-a70001 feat: checkout with card payment [launch]
+- T-a70002 feat: order confirmation email [launch]'
+  w TASKS.md $'# Tasks\n\nOpen tasks only, one line each, most important first.\n\n- T-a70003 fix: two checkouts can sell the last item twice [launch]\n'"$l"$'\n- T-a70004 feat: wishlist'
+  commit "Plan the launch tasks"
+  w TASKS.md $'# Tasks\n\nOpen tasks only, one line each, most important first.\n\n'"$l"$'\n- T-a70004 feat: wishlist'
+  commit "Reserve stock at checkout"
   w RELEASES.md $'# Releases\n\n## launch\nGoal: a visitor can browse, order and pay without help.\nTarget: 2027-01-15\nOut of scope: multi-language support'
   commit "Plan the launch" ;;
 moved-tag)
