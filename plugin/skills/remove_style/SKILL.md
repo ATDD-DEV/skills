@@ -1,6 +1,6 @@
 ---
 description: Remove a style guide from this project
-argument-hint: "[guide ...]"
+argument-hint: "[django-style-guide ...]"
 disable-model-invocation: true
 ---
 Clone all of https://github.com/ATDD-DEV/skills (no `--depth`) into a new temporary folder outside this project. If you can't,

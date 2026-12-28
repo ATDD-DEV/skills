@@ -9,7 +9,8 @@ Someone asked you to do one of the jobs below in their project. If they only ask
 "Set up a project". Do "Before you start", that one job, then "Finish". The rest of this page is background.
 
 "The clone" is the copy of this repository that you are reading. "The script" is the clone's `install.sh`: always give it
-`--project` with the project's top folder. A guide is a skill whose name ends in `-style-guide`, and people may leave that out.
+`--project` with the project's top folder. Always call a guide by its full name,
+such as `django-style-guide`, never only `django`.
 
 In every job:
 
@@ -73,10 +74,11 @@ it. Say below the table whether the hook is installed. If anything is outdated, 
 ### The line that names the guides
 
 It is in the project's `CLAUDE.md`, or in `AGENTS.md` if that is what the project uses. Name every guide the project has,
-without `-style-guide`. If the project has no such file, create `CLAUDE.md`. If no guide is left, delete the line. For example:
+by its full name. If the line has short names, such as `django`, replace them. If the project has no such file, create
+`CLAUDE.md`. If no guide is left, delete the line. For example:
 
 ```markdown
-- Style guides: django, task-workflow
+- Style guides: django-style-guide, task-workflow-style-guide
 ```
 
 ### Finish
@@ -124,7 +126,7 @@ Claude decides by itself when to load a skill, and sometimes doesn't. Say in the
 ones apply. This line is often enough:
 
 ```markdown
-- Style guides: django, task-workflow
+- Style guides: django-style-guide, task-workflow-style-guide
 ```
 
 To make sure Claude opens them, put the hook in the project. Everyone who clones it then has it, with nothing to install:

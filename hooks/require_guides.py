@@ -3,7 +3,7 @@
 
 A project opts in with one line in its CLAUDE.md or AGENTS.md. Without the line, nothing happens:
 
-    - Style guides: django, task-workflow
+    - Style guides: django-style-guide, task-workflow-style-guide
 
 Then, once per session, the first action a guide covers is refused until Claude has loaded that guide. It makes Claude
 open the guide; it cannot make sure that every rule is followed.
@@ -282,7 +282,7 @@ def change_project(project, add):
             copy.write_bytes(Path(__file__).read_bytes())
         guides = guides_of(project)
         if not guides:
-            print("note: CLAUDE.md names no guides yet, so nothing is enforced. Add a line such as: - Style guides: django, task-workflow")
+            print("note: CLAUDE.md names no guides yet, so nothing is enforced. Add a line such as: - Style guides: django-style-guide, task-workflow-style-guide")
         for guide in guides:
             if not in_folder(guide, project / ".claude/skills"):
                 print(f"note: {guide}{SUFFIX} is not in .claude/skills, so it is not enforced for a teammate who doesn't have it")
