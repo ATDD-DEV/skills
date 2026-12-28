@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.1.0 - 2026-12-28
 
-The automatic tests run on Linux, macOS and Windows (#32). They don't try the commands with Claude itself.
+The first release. The automatic tests run on Linux, macOS and Windows (#32). They don't try the commands with Claude itself.
 
 ### Breaking changes
 
@@ -21,6 +21,9 @@ The automatic tests run on Linux, macOS and Windows (#32). They don't try the co
 - A hook in the project that makes Claude load a guide before the first change it covers. It needs Python 3.9 or later. Without
   it, Claude gets a reminder instead. `security-style-guide` covers all code, settings and package files (#33).
 
+- The commands install the newest release, not what is on `main` at that moment. They say which release they use (#35).
+- MIT license: you may use, copy and change the guides, also in projects for clients, if you keep the notice (#36).
+
 ### Changed
 
 - `issue-report-style-guide`: Claude puts the severity of a bug in a label or in the tracker's own field, no longer in the text.
@@ -37,7 +40,8 @@ The automatic tests run on Linux, macOS and Windows (#32). They don't try the co
 
 Only if you already use the guides:
 
-1. Install the plugin, as the README says.
+1. Install the plugin, as the README says. If you already have it, update it: README, "Versions". Until then, its commands keep
+   using `main` (#35).
 2. Run `/atdd-skills:update` in each project that has the guides, and commit the result.
 3. If the scripts still stop with a syntax error in another clone of the project, pull the update there. Then run
    `git rm -r -q -- .claude/skills` and `git checkout HEAD -- .claude/skills`, which write the files again (#30).
