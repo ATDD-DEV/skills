@@ -1,6 +1,7 @@
 ---
 name: issue-report-style-guide
 description: House style for the text of bug reports, feature requests and small tasks in any tracker (GitHub, GitLab, Jira, a file in the repo) - the title, what happens against what should happen, steps to reproduce, where, who is affected, severity, and how to keep what was seen apart from what is guessed. Use it whenever an issue, ticket, bug or task is written, rewritten, filled in or reviewed ("report this bug", "write a ticket for this", "log what you found", "the client says it's broken", "this issue is unclear", a pasted error or stack trace to be logged), when a vague complaint has to become something a developer can act on, and when setting up issue templates, even if the user does not mention a style. Not for choosing the tracker, the branch or the workflow, which is task-workflow-style-guide.
+license: MIT, Copyright (c) 2026 ATDD-DEV
 ---
 
 # Issue report style

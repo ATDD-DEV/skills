@@ -21,6 +21,14 @@ class TestPlugin(unittest.TestCase):
         """A guide in the plugin would be installed on the computer, not in the project."""
         self.assertEqual([p.name for p in (REPO / "plugin").rglob("*-style-guide")], [])
 
+    def test_every_guide_names_its_license(self):
+        """A guide is copied into projects without the LICENSE file, so it has to say it itself."""
+        owner = re.search(r"^Copyright .+$", (REPO / "LICENSE").read_text(encoding="utf-8"), re.M)[0]
+        for path in sorted(REPO.glob("*-style-guide/SKILL.md")):
+            with self.subTest(path.parent.name):
+                frontmatter = path.read_text(encoding="utf-8").split("\n---\n")[0]
+                self.assertIn(f"\nlicense: MIT, {owner}", frontmatter)
+
 
 if __name__ == "__main__":
     unittest.main()

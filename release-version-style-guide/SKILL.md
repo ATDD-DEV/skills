@@ -1,6 +1,7 @@
 ---
 name: release-version-style-guide
 description: House style for version numbers, tags and releases in any language or stack - planning one and checking it is ready, which scheme fits the project, how to choose the next number, where the version is written, how to tag, cut a release, ship a patch or hotfix to an old version, use pre-releases, and withdraw a bad one. Use it whenever a release is planned or its scope changes, or a version is chosen, bumped, tagged, released, patched or withdrawn ("what version should this be", "bump the version", "tag it", "cut a release", "is this breaking", "are we ready for 1.0", "what's left for the launch", "can we squeeze X in", "hotfix production", "which version is live", app build numbers), and when setting up versioning for a project, even if the user only says "ship it". Not for writing the changelog text, which is changelog-style-guide.
+license: MIT, Copyright (c) 2026 ATDD-DEV
 ---
 
 # Release and version style

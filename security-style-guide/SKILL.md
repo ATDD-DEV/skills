@@ -1,6 +1,7 @@
 ---
 name: security-style-guide
 description: House style for building security in from the start, for every team - mobile, backend, web, desktop, scripts. Covers secrets and keys, who may see or change what, input from outside, sign-in, personal data, error messages and logs, and packages and builds, with a page for mobile apps and one for servers and websites. Use it whenever code touches a login, a permission, a password, key or token, a form, a file, a link that opens the app, data stored on a device, an API call or personal data, when a secret may have leaked, when a feature is reviewed for safety, and when the user asks "is this safe", "where do I store this token" or "can someone abuse this", even if they don't mention a guide. Not for a full audit or penetration test, and not for wording a report, which is issue-report-style-guide.
+license: MIT, Copyright (c) 2026 ATDD-DEV
 ---
 
 # Security style
