@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Layout of banner.webp. The steps to make it again are at the top of team.py. -->
+<html lang="en"><meta charset="utf-8"><title>ATDD-DEV skills banner</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700;800&display=block">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1600px; height: 760px; overflow: hidden; position: relative; background: #eef0fb; color: #0b1033; font-family: Barlow, Arial, sans-serif; }
+  .logo { position: absolute; left: 64px; top: 52px; width: 150px; }
+  h1 { position: absolute; left: 262px; top: 40px; font-size: 80px; line-height: 1; font-weight: 700; letter-spacing: -.022em; }
+  h1 em { font-style: normal; color: #283891; }
+  .team { position: absolute; left: 0; top: 236px; width: 1600px; }
+  .team { mask-image: linear-gradient(#000 82%, transparent 99%); }
+  .what { position: absolute; right: 64px; top: 136px; font-size: 34px; font-weight: 500; line-height: 1.2; text-align: right; }
+  ul { position: absolute; left: 0; right: 0; top: 676px; list-style: none; padding: 0; }
+  li { position: absolute; width: 224px; text-align: center; font-size: 30px; font-weight: 600; transform: translateX(-50%); }
+</style>
+<img class="logo" src="logo.png" alt="ATDD">
+<h1>Claude can code.<br><em>Give it good habits.</em></h1>
+<p class="what">Style guides<br>for Claude Code</p>
+<img class="team" src="team.png" alt="">
+<ul>
+  <li style="left:128px">frameworks</li><li style="left:352px">security</li><li style="left:576px">issue-report</li><li style="left:800px">task-workflow</li>
+  <li style="left:1024px">changelog</li><li style="left:1248px">release-version</li><li style="left:1472px">project-docs</li>
+</ul>
+</html>

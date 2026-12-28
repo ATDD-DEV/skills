@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/images/banner.webp" width="100%" alt="ATDD: Claude can code. Give it good habits. Style guides for Claude Code, each shown as a fennec fox: frameworks, security, issue-report, task-workflow, changelog, release-version and project-docs.">
+</p>
+
 # ATDD-DEV skills
 
 This project teaches Claude Code to follow good practices when it develops software.
