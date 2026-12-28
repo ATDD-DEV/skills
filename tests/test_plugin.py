@@ -1,6 +1,9 @@
 """The plugin's commands only point to SETUP.md, so what they point to must be there."""
 import json
 import re
+import shlex
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -22,6 +25,29 @@ class TestPlugin(unittest.TestCase):
         texts = [p.read_text(encoding="utf-8") for p in (REPO / "plugin/skills").glob("*/SKILL.md")]
         steps = {re.search(r"(?s)Find the newest release.+?(?=\n\nThen follow )", text)[0] for text in texts}
         self.assertEqual(len(steps), 1, "the commands don't all say the same")
+
+    def test_the_steps_get_the_tag_and_not_a_branch_with_its_name(self):
+        text = (REPO / "plugin/skills/setup/SKILL.md").read_text(encoding="utf-8")
+        commands = [line for block in re.findall(r"(?s)```bash\n(.+?)```", text) for line in block.splitlines()]
+        with tempfile.TemporaryDirectory() as tmp:
+            origin, folder = Path(tmp, "origin"), Path(tmp, "clone")
+
+            def git(*args):
+                return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], check=True, capture_output=True, text=True).stdout
+
+            git("init", "-q", "-b", "main", str(origin))
+            for name in ("v0.2.0", "v0.10.0", "v0.11.0-rc.1", "unreleased"):
+                git("-C", str(origin), "commit", "-q", "--allow-empty", "-m", name)
+                if name[0] == "v":
+                    git("-C", str(origin), "tag", "-a", name, "-m", name)
+            git("-C", str(origin), "branch", "v0.10.0")  # the newest release's name, on work that isn't released
+            tag = ""
+            for command in commands:
+                words = {"https://github.com/ATDD-DEV/skills": origin.as_uri(), "FOLDER": str(folder), "refs/tags/TAG": f"refs/tags/{tag}"}
+                out = git(*(words.get(word, word) for word in shlex.split(command)[1:]))
+                if "ls-remote" in command:
+                    tag = next(t for t in re.findall(r"refs/tags/(\S+)", out) if "-" not in t)
+            self.assertEqual(git("-C", str(folder), "log", "-1", "--format=%s").strip(), "v0.10.0")
 
     def test_the_marketplace_takes_the_plugin_from_a_release(self):
         source = json.loads((REPO / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))["plugins"][0]["source"]
