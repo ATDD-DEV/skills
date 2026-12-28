@@ -6,7 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SETUP = (Path(__file__).resolve().parent.parent / "SETUP.md").read_text(encoding="utf-8")
+ROOT = Path(__file__).resolve().parent.parent
+SETUP = (ROOT / "SETUP.md").read_text(encoding="utf-8")
 A, B = "a-style-guide", "b-style-guide"
 
 
@@ -59,13 +60,14 @@ class TestSteps(unittest.TestCase):
         return out.stdout.strip()
 
     def copy(self, guide=A):
-        gone, checkout = commands("Copy a guide")
+        gone, *checkout = commands("Copy a guide")
         self.skills.mkdir(parents=True, exist_ok=True)
         record = self.skills / guide / ".copied-from"
         if record.is_file():
             for path in self.run_step(gone, guide, self.recorded(guide)).splitlines():
                 (self.skills / path).unlink()
-        self.run_step(checkout, guide)
+        for command in checkout:
+            self.run_step(command, guide)
         self.write(record, f"Copied from ATDD-DEV/skills.\ncommit: {self.git(self.clone, 'rev-parse', 'HEAD')}")
 
     def recorded(self, guide):
@@ -125,6 +127,25 @@ class TestSteps(unittest.TestCase):
                     self.assertEqual(self.state(), "edited")
                     self.git(self.clone, "read-tree", "HEAD")
                     path.unlink(missing_ok=True)
+
+    def test_scripts_keep_linux_line_endings_when_git_writes_windows_ones(self):
+        with_scripts = {path.parents[1] for path in ROOT.glob("*-style-guide/scripts/*.sh")}
+        rules, = {(guide / ".gitattributes").read_text(encoding="utf-8") for guide in with_scripts}  # the same in each
+        self.env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.autocrlf", GIT_CONFIG_VALUE_0="true")
+        script = f"{A}/scripts/x.sh"
+        self.write(self.clone / script, "one\ntwo\n")
+        self.commit(self.clone)
+        self.copy()
+        self.assertEqual((self.skills / script).read_bytes(), b"one\r\ntwo\r\n")  # an old copy, from before the fix
+        self.write(self.clone / A / ".gitattributes", rules)
+        self.commit(self.clone)
+        self.assertEqual(self.state(), "outdated")
+        self.copy()
+        self.assertEqual(self.state(), "installed")
+        self.commit(self.project)
+        self.git(self.tmp, "clone", "-q", str(self.project), "teammate")
+        for skills in (self.skills, self.tmp / "teammate/.claude/skills"):
+            self.assertEqual((skills / script).read_bytes(), b"one\ntwo\n")
 
     def test_a_change_to_its_tests_only_is_not_outdated(self):
         self.copy()

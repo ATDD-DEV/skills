@@ -23,6 +23,8 @@ Tested on Linux only so far. Windows and macOS are not tested yet (#32).
 ### Fixed
 
 - On Windows without Git Bash, the hook no longer blocks every edit it covers (#29).
+- The scripts of `task-workflow`, `changelog` and `release-version` no longer stop with a syntax error when Git writes Windows
+  line endings (`core.autocrlf=true`). Not tried on Windows yet (#30).
 
 ### Upgrading
 
@@ -30,4 +32,6 @@ Only if you already use the guides:
 
 1. Install the plugin, as the README says.
 2. Run `/atdd-skills:update` in each project that has the guides, and commit the result.
-3. If you linked the guides into `~/.claude/skills`, remove the links: `SETUP.md`, "Remove an install on your computer".
+3. If the scripts still stop with a syntax error in another clone of the project, pull the update there. Then run
+   `git rm -r -q -- .claude/skills` and `git checkout HEAD -- .claude/skills`, which write the files again (#30).
+4. If you linked the guides into `~/.claude/skills`, remove the links: `SETUP.md`, "Remove an install on your computer".
