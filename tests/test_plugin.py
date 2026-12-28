@@ -18,6 +18,19 @@ class TestPlugin(unittest.TestCase):
                 self.assertIn(re.search(r'follow "(.+?)"', text)[1], sections)
                 self.assertIn("disable-model-invocation: true", text)
 
+    def test_every_command_uses_the_newest_release(self):
+        texts = [p.read_text(encoding="utf-8") for p in (REPO / "plugin/skills").glob("*/SKILL.md")]
+        steps = {re.search(r"(?s)Find the newest release.+?(?=\n\nThen follow )", text)[0] for text in texts}
+        self.assertEqual(len(steps), 1, "the commands don't all say the same")
+
+    def test_the_marketplace_takes_the_plugin_from_a_release(self):
+        source = json.loads((REPO / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))["plugins"][0]["source"]
+        self.assertRegex(source["ref"], r"^v\d+\.\d+\.\d+$")
+        self.assertTrue((REPO / source["path"] / ".claude-plugin/plugin.json").is_file())
+        version = json.loads((REPO / "plugin/.claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"]
+        if not version.endswith("-dev"):
+            self.assertEqual(source["ref"], f"v{version}")
+
     def test_the_plugin_holds_no_guide(self):
         """A guide in the plugin would be installed on the computer, not in the project."""
         self.assertEqual([p.name for p in (REPO / "plugin").rglob("*-style-guide")], [])
