@@ -5,6 +5,7 @@ Run:  python3 -I tests/test_scripts.py
 Each test builds a throwaway project in a temp dir; nothing in the repo is touched.
 """
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -12,6 +13,8 @@ import unittest
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+# On Windows, plain "bash" starts the one of WSL. The scripts are for Git Bash, which comes with Git.
+BASH = "bash" if os.name != "nt" else str(Path(subprocess.check_output(["git", "--exec-path"], text=True).strip()).parents[2] / "bin/bash.exe")
 
 
 def run(cmd, cwd):
@@ -25,15 +28,14 @@ def git(cwd, *args):
 
 
 def triage(d):
-    return run(["bash", str(SCRIPTS / "triage.sh"), str(d)], d)
+    return run([BASH, str(SCRIPTS / "triage.sh"), str(d)], d)
 
 
 def install_hooks(d, *args):
-    return run(["bash", str(SCRIPTS / "install_hooks.sh"), str(d), *args], d)
+    return run([BASH, str(SCRIPTS / "install_hooks.sh"), str(d), *args], d)
 
 
 def try_git(cwd, *args, env=None):
-    import os
     e = dict(os.environ, **(env or {}))
     return subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *args],
                           cwd=cwd, capture_output=True, text=True, env=e)
@@ -119,14 +121,14 @@ class TestTriage(Project):
         # Bash evaluates a word in $(( )): "tracker" there runs what CLAUDE.md put in that variable (#18)
         origin, ran = self.d / "o", self.d / "RAN"
         git(self.d, "init", "-q", "-b", "main", str(origin))
-        (origin / "CLAUDE.md").write_text(f"- Tasks: n[$(touch {ran})]\n", encoding="utf-8")
+        (origin / "CLAUDE.md").write_text(f"- Tasks: n[$(touch {ran.as_posix()})]\n", encoding="utf-8")
         git(origin, "add", "CLAUDE.md")
         git(origin, "commit", "-qm", "x")
         tree = git(origin, "rev-parse", "HEAD^{tree}").stdout.strip()
         no_date = subprocess.run(["git", "hash-object", "-t", "commit", "-w", "--stdin", "--literally"], cwd=origin,
-                                 input=f"tree {tree}\n\ntracker\n", capture_output=True, text=True, check=True).stdout
-        (origin / ".git/refs/heads/no-date").write_text(no_date)
-        for n, branch in enumerate(("x|tracker", "tracker", "no-date")):
+                                 input=f"tree {tree}\n\ntracker\n".encode(), capture_output=True, check=True).stdout
+        (origin / ".git/refs/heads/no-date").write_bytes(no_date)
+        for n, branch in enumerate(("tracker", "no-date", *([] if os.name == "nt" else ["x|tracker"]))):  # no | in a name on Windows
             with self.subTest(branch):
                 ran.unlink(missing_ok=True)
                 git(origin, "symbolic-ref", "HEAD", f"refs/heads/{branch}")
@@ -369,9 +371,9 @@ class TestEvalFixtures(Project):
     def test_every_eval_fixture_builds(self):
         evals = json.loads((SCRIPTS.parent / "evals" / "evals.json").read_text(encoding="utf-8"))["evals"]
         for name in [e["fixture"] for e in evals if "fixture" in e]:
-            r = run(["bash", str(SCRIPTS.parent / "evals" / "make_fixture.sh"), name, str(self.d / name)], self.d)
+            r = run([BASH, str(SCRIPTS.parent / "evals" / "make_fixture.sh"), name, str(self.d / name)], self.d)
             self.assertEqual(r.returncode, 0, name + r.stderr)
-            self.assertEqual(triage(Path(r.stdout.strip())).returncode, 0, name)
+            self.assertEqual(triage(self.d / name / "work").returncode, 0, name)
 
 
 if __name__ == "__main__":

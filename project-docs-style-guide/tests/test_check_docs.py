@@ -41,7 +41,7 @@ class Base(unittest.TestCase):
         self.git("commit", "-qm", message)
 
     def check(self, *args, code=0, cwd=None):
-        out = subprocess.run([sys.executable, str(CHECK), *args], cwd=cwd or self.repo, capture_output=True, text=True, env=ENV)
+        out = subprocess.run([sys.executable, str(CHECK), *args], cwd=cwd or self.repo, capture_output=True, encoding="utf-8", env=ENV)
         self.assertEqual(out.returncode, code, out.stdout + out.stderr)
         return out.stdout + out.stderr
 

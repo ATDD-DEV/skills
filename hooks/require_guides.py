@@ -241,6 +241,6 @@ def answer(event):
 
 
 if __name__ == "__main__":
-    reply = answer(json.load(sys.stdin))
+    reply = answer(json.load(sys.stdin.buffer))  # bytes: Python on Windows would not read the text as UTF-8
     if reply:
         print(json.dumps(reply))

@@ -288,6 +288,8 @@ def finish(report: Report, summary: str, strict: bool) -> None:
 
 
 def main() -> None:
+    for stream in (sys.stdout, sys.stderr):  # Python on Windows can't print every file name otherwise
+        stream.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("paths", nargs="*", type=Path, help="folder or Markdown file (default: docs)")
     ap.add_argument("--since", help="git ref to compare with, e.g. origin/main")

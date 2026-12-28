@@ -92,6 +92,8 @@ def quoted(value: str) -> str:
 
 
 def main() -> None:
+    for stream in (sys.stdout, sys.stderr):  # Python on Windows can't print every file name otherwise
+        stream.reconfigure(encoding="utf-8")
     a = parse_args()
     guides, locales = validate(a)
     root = a.project_root.resolve()

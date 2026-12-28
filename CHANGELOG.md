@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Tested on Linux, and the automatic tests also pass on macOS. Windows is not tested yet (#32).
+The automatic tests run on Linux, macOS and Windows (#32). They don't try the commands with Claude itself.
 
 ### Breaking changes
 
@@ -27,6 +27,8 @@ Tested on Linux, and the automatic tests also pass on macOS. Windows is not test
 ### Fixed
 
 - On Windows without Git Bash, the hook no longer blocks every edit it covers (#29).
+- On Windows, the hook also works in a project whose path has accents or Arabic letters. Before, it did nothing there (#32).
+- On Windows, the scripts of `project-docs` no longer stop with an error at a file name with Arabic letters (#32).
 - The scripts of `task-workflow`, `changelog` and `release-version` no longer stop with a syntax error when Git writes Windows
   line endings (`core.autocrlf=true`). Git Bash on Windows accepted those already; Bash on Linux and macOS did not (#30).
 

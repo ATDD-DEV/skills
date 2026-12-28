@@ -9,9 +9,21 @@ import unittest
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parent.parent / "hooks" / "require_guides.py"
+# What Claude Code runs a hook's command with. On Windows that is Git Bash, and plain "bash" would start the one of WSL.
+SHELL = "/bin/sh" if os.name != "nt" else str(Path(subprocess.check_output(["git", "--exec-path"], text=True).strip()).parents[2] / "bin/bash.exe")
+# Runs a script, and stops it with exit code 3 the moment it starts another program
+WATCHED = """import os, runpy, sys
+def watch(event, args):
+    if event == "subprocess.Popen" or event.startswith(("os.exec", "os.fork", "os.posix_spawn", "os.spawn", "os.startfile", "os.system", "pty.spawn")):
+        os.write(2, f"started a program: {event}".encode()); os._exit(3)
+sys.addaudithook(watch)
+runpy.run_path(sys.argv[1], run_name="__main__")
+"""
 
 
 class Base(unittest.TestCase):
+    python = [sys.executable]
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -38,7 +50,8 @@ class Base(unittest.TestCase):
 
     def hook(self, event, session="s1", cwd=None, **fields):
         data = {"hook_event_name": event, "session_id": session, "cwd": str(cwd or self.project), **fields}
-        out = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(data), capture_output=True, text=True, env=self.env)
+        # UTF-8 and nothing escaped, as Claude Code sends it
+        out = subprocess.run([*self.python, str(HOOK)], input=json.dumps(data, ensure_ascii=False), capture_output=True, encoding="utf-8", env=self.env)
         self.assertEqual((out.returncode, out.stderr), (0, ""), out.stderr)
         return json.loads(out.stdout) if out.stdout else {}
 
@@ -86,6 +99,9 @@ class TestEdits(Base):
         plain = self.make("plain", "")
         self.assertEqual(self.refused("Edit", self.project / "a.py", cwd=plain), ["django"])
         self.assertEqual(self.refused("Edit", plain / "a.py"), [])
+
+    def test_accents_and_arabic_in_the_path(self):
+        self.assertEqual(self.refused("Edit", self.make("reçu الطلب", "- Style guides: django\n") / "a.py"), ["django"])
 
     def test_agents_md_and_worktree(self):
         other = self.make("other", "**Style guides:** Django\n", file="AGENTS.md")
@@ -186,17 +202,13 @@ class TestCommands(Base):
     def test_starts_no_other_program(self):
         # The hook runs before the user has approved the command, perhaps in a clone of someone else's project. Any program
         # it started there, Git above all, could be made to run what that project names.
-        ran, bin_ = self.tmp / "ran", self.tmp / "bin"
-        for name in ("git", "sh", "gh", "glab"):
-            self.write(bin_ / name, f"#!/bin/sh\necho {name} >> '{ran}'\n").chmod(0o755)
-        self.env["PATH"] = str(bin_)
-        subprocess.run(["git"], env=self.env)
-        self.assertTrue(ran.exists(), "the trap does not work, so this test proves nothing")
-        ran.unlink()
+        self.python = [sys.executable, "-c", WATCHED]
+        for start in ("import subprocess; subprocess.run(['git'])", "import os; os.system('git')"):
+            out = subprocess.run([*self.python, str(self.write(self.tmp / "start.py", start))], capture_output=True, env=self.env)
+            self.assertEqual(out.returncode, 3, "the trap does not work, so this test proves nothing")
         for command in ("sed -i s/0/1/ a.py; git add -A && git commit -m x", "gh pr create", "git switch -c x"):
             self.assertTrue(self.refused("Bash", command))
         self.assertTrue(self.refused("Edit", self.project / "a.py"))
-        self.assertFalse(ran.exists())
         self.assertNotRegex(HOOK.read_text(encoding="utf-8"), r"subprocess|os\.(system|popen|exec|spawn)")
 
     def test_tags_and_issues(self):
@@ -206,7 +218,6 @@ class TestCommands(Base):
             self.assertEqual(self.refused("Bash", command, cwd=other), guides, command)
 
 
-@unittest.skipIf(os.name == "nt", "builds a PATH out of links")
 class TestInProject(Base):
     """What a teammate gets: a clone, an empty home folder, and whatever Python their computer has."""
 
@@ -226,7 +237,7 @@ class TestInProject(Base):
         folder = self.tmp / "-".join(["bin", *pythons])
         folder.mkdir()
         for name in pythons:
-            (folder / name).symlink_to(sys.executable)
+            self.write(folder / name, f"#!/bin/sh\nexec '{Path(sys.executable).as_posix()}' \"$@\"\n").chmod(0o755)
         return str(folder)
 
     def fire(self, event="PreToolUse", path=None, cwd=None, **fields):
@@ -235,7 +246,7 @@ class TestInProject(Base):
         command = hooks[-1]["command"]  # at the start of a session, the first one is the reminder
         data = {"hook_event_name": event, "session_id": "s", "cwd": str(cwd or self.clone), "tool_name": "Bash", "tool_input": {"command": "git commit -m x"}, **fields}
         env = {**self.env, "CLAUDE_PROJECT_DIR": str(self.clone), **({"PATH": path} if path else {})}
-        out = subprocess.run(["/bin/sh", "-c", command], input=json.dumps(data), capture_output=True, text=True, env=env, cwd=cwd or self.clone)
+        out = subprocess.run([SHELL, "-c", command], input=json.dumps(data), capture_output=True, encoding="utf-8", env=env, cwd=cwd or self.clone)
         self.assertEqual((out.returncode, out.stderr), (0, ""))
         return json.loads(out.stdout) if out.stdout else {}
 
