@@ -1,0 +1,61 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "s=\"$CLAUDE_PROJECT_DIR/.claude/hooks/require_guides.py\"; [ ! -f \"$s\" ] || for p in python3 python py; do \"$p\" -I -c \"import sys; sys.exit(sys.version_info < (3, 9))\" >/dev/null 2>&1 && exec \"$p\" -I \"$s\"; done; exit 0",
+            "timeout": 15,
+            "onFailure": "continue"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Skill|Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "s=\"$CLAUDE_PROJECT_DIR/.claude/hooks/require_guides.py\"; [ ! -f \"$s\" ] || for p in python3 python py; do \"$p\" -I -c \"import sys; sys.exit(sys.version_info < (3, 9))\" >/dev/null 2>&1 && exec \"$p\" -I \"$s\"; done; exit 0",
+            "timeout": 15,
+            "onFailure": "continue"
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "s=\"$CLAUDE_PROJECT_DIR/.claude/hooks/require_guides.py\"; [ ! -f \"$s\" ] || for p in python3 python py; do \"$p\" -I -c \"import sys; sys.exit(sys.version_info < (3, 9))\" >/dev/null 2>&1 && exec \"$p\" -I \"$s\"; done; exit 0",
+            "timeout": 15,
+            "onFailure": "continue"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'From .claude/hooks/require_guides.py: before the first change, commit or pull request in this project, load the style guides that its CLAUDE.md or AGENTS.md names, with the Skill tool.'",
+            "timeout": 15,
+            "onFailure": "continue"
+          },
+          {
+            "type": "command",
+            "command": "s=\"$CLAUDE_PROJECT_DIR/.claude/hooks/require_guides.py\"; [ ! -f \"$s\" ] || for p in python3 python py; do \"$p\" -I -c \"import sys; sys.exit(sys.version_info < (3, 9))\" >/dev/null 2>&1 && exec \"$p\" -I \"$s\"; done; exit 0",
+            "timeout": 15,
+            "onFailure": "continue"
+          }
+        ]
+      }
+    ]
+  }
+}

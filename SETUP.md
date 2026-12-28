@@ -7,19 +7,19 @@ Use the commands in the [README](README.md#install-in-a-project). This page has 
 Someone ran a command that sent you to one of the jobs below. Do "Before you start", that one job, then "Finish". The rest of
 this page is background.
 
-"The clone" is the copy of this repository that you are reading. "The script" is the clone's `install.py`. Run it with
-Python 3.9 or later (`python3`, or `python` or `py` on Windows), and always give it the project's top folder:
+The steps use only Git and your own file tools, so they work the same on Linux, macOS and Windows, in Bash and in PowerShell.
+In the commands, replace these words, and put quotes around a path that has spaces:
 
-```bash
-python3 CLONE/install.py list PROJECT
-```
-
-Always call a guide by its full name, such as `django-style-guide`, never only `django`.
+- `CLONE`: the full path of the copy of this repository that you are reading.
+- `PROJECT`: the full path of the project's top folder.
+- `GUIDE`: the full name of a guide, such as `django-style-guide`. Never call a guide only `django`.
+- `COMMIT`: the commit in the guide's `.copied-from` file, in the project.
 
 In every job:
 
-- **If the script refuses, show its message and stop.** Don't copy, change or delete the files yourself. If a guide was edited
-  in the project, ask what to do with the edit. Delete that folder only if the person says so.
+- **Never lose a change that somebody made to a guide in the project.** If a guide is edited, show the change and ask what to
+  do with it. Until the person answers, change nothing at all, also not the other guides.
+- **Leave a guide that is "not ours" alone**, and say so.
 - **Don't install anything in `~/.claude`, and don't commit.** The person reviews the changes first.
 - **To let the person choose guides**, show a list they can tick, if you have a tool for that. If it takes fewer options than
   there are guides, split them over several questions. Say in a few words what each guide does, from the table in the README.
@@ -28,53 +28,166 @@ In every job:
 ### Before you start
 
 1. The clone must be outside the project: if it isn't, move it to a temporary folder. It needs its whole history: if
-   `git rev-parse --is-shallow-repository` prints `true` there, run `git fetch --unshallow`. If it was there before you
-   started, run `git pull` in it.
-2. If `.claude`, `CLAUDE.md` or `AGENTS.md` has uncommitted changes in the project, show them and stop. "List the guides"
-   changes nothing, so skip this step for it.
+   `git rev-parse --is-shallow-repository` prints `true` there, run `git fetch --unshallow`.
+2. If `.claude`, `.claude/skills`, `.claude/hooks` or `.claude/settings.json` is a link in the project, say so and stop: a
+   teammate would not get what it points to.
+3. If this prints anything, show it and stop. Skip this step for "List the guides", which changes nothing, and for a project
+   that isn't a Git repository yet.
+
+   ```bash
+   git -C PROJECT status --short -- .claude CLAUDE.md AGENTS.md ":(exclude).claude/settings.local.json"
+   ```
 
 ### Set up a project
 
-1. Prepare the project. If it isn't a Git repository, ask whether to run `git init`. If its `.gitignore` ignores `.claude`,
-   show the lines that would let `.claude/skills/`, `.claude/hooks/` and `.claude/settings.json` through, and ask before you
-   change it.
-2. Run `install.py list PROJECT`. If the project already has guides, say which ones, and that this brings them up to date.
+1. Prepare the project. If it isn't a Git repository, ask whether to run `git init`. If the next command prints anything, the
+   team would not get those files: show the lines that would let `.claude/skills/`, `.claude/hooks/` and
+   `.claude/settings.json` through, and ask before you change `.gitignore`.
+
+   ```bash
+   git -C PROJECT check-ignore .claude/skills/GUIDE/SKILL.md .claude/hooks/require_guides.py .claude/settings.json
+   ```
+
+2. [See what the project has](#see-what-the-project-has). If it already has guides, say which ones, and that this brings them
+   up to date.
 3. Look at the project and let the person choose from all the guides. Put the ones that fit first and mark them as
    recommended, with one reason for each. If they already named the guides they want, don't ask.
-4. Run `install.py setup PROJECT GUIDE...` with the guides they chose. It also adds the hook, and updates the guides that are
-   already there.
-5. Update the [line that names the guides](#the-line-that-names-the-guides).
+4. [Copy](#copy-a-guide) the guides they chose, and the ones that are outdated.
+5. [Copy the hook](#copy-the-hook).
+6. Update the [line that names the guides](#the-line-that-names-the-guides).
 
 ### Add a guide
 
-1. Run `install.py list PROJECT`. If the project has no guide yet, do "Set up a project" instead.
+1. [See what the project has](#see-what-the-project-has). If it has no guide yet, do "Set up a project" instead.
 2. If the person didn't name a guide, let them choose from the ones that are not installed.
-3. Run `install.py add PROJECT GUIDE...` with the new guides.
+3. [Copy](#copy-a-guide) the new guides.
 4. Update the [line that names the guides](#the-line-that-names-the-guides).
 
 ### Remove a guide
 
-1. Run `install.py list PROJECT`. If the person didn't name a guide, let them choose from the ones the project has.
-2. Run `install.py remove PROJECT GUIDE...` with those guides.
+1. [See what the project has](#see-what-the-project-has). If the person didn't name a guide, let them choose from the ones the
+   project has.
+2. [Delete](#delete-a-guide) those guides.
 3. Update the [line that names the guides](#the-line-that-names-the-guides). If no guide is left, ask whether to do "Uninstall"
    too, which takes out the hook.
 
 ### List the guides
 
-Run `install.py list PROJECT`. Show every guide in a table: its name, what it does in a few words, and whether this project has
-it. Say below the table whether the hook is installed. If anything is outdated, say that `/atdd-skills:update` fixes it.
+[See what the project has](#see-what-the-project-has). Show every guide in a table: its name, what it does in a few words, and
+whether this project has it. Say below the table whether the hook is installed. If anything is outdated, say that
+`/atdd-skills:update` fixes it.
 
 ### Update the guides
 
-1. Run `install.py list PROJECT`, and say what is outdated. If nothing is, say so and go to "Finish". For a guide reported as
-   `gone`, see [Older skills](#older-skills).
-2. Run `install.py update PROJECT`. It updates every guide the project has, and the hook.
+1. [See what the project has](#see-what-the-project-has), and say what is outdated. If nothing is, say so and go to "Finish".
+   For a guide that is gone, see [Older skills](#older-skills).
+2. [Copy](#copy-a-guide) every guide that is outdated.
+3. If the project has the hook, [copy it](#copy-the-hook) again.
 
 ### Uninstall
 
-1. Run `install.py list PROJECT`, show what will be removed, and ask the person to confirm.
-2. Run `install.py uninstall PROJECT`.
-3. Delete the [line that names the guides](#the-line-that-names-the-guides). If that leaves the file empty, delete the file.
+1. [See what the project has](#see-what-the-project-has), show what will be removed, and ask the person to confirm.
+2. [Delete](#delete-a-guide) every guide, except the ones that are not ours.
+3. Delete `.claude/hooks/require_guides.py`. In `.claude/settings.json`, delete every hook whose command has
+   `require_guides.py` in it, and what is empty after that. Keep everything else. If only `{}` is left, delete the file.
+4. Delete the [line that names the guides](#the-line-that-names-the-guides). If that leaves the file empty, delete the file.
+
+### Finish
+
+1. If you changed anything, [see what the project has](#see-what-the-project-has) again, to check the result.
+2. If anything changed, show what changed in Git. If this prints a line with `!!`, the project's `.gitignore` hides that file
+   from the team: say so.
+
+   ```bash
+   git -C PROJECT status --short --ignored -- .claude/skills .claude/hooks
+   ```
+
+3. If anything changed, tell the person to review and commit it, then restart Claude Code.
+4. Delete the clone if you made it for this.
+
+## Parts of the steps
+
+### See what the project has
+
+The guides are the folders of the clone whose name ends in `-style-guide`. In the project they are in `.claude/skills`.
+
+| In the project | The guide is |
+|---|---|
+| There is no folder `GUIDE` | not installed |
+| The folder is a link, or has no `.copied-from` file | not ours |
+| Command 2 prints anything, or command 3 prints another file than `.copied-from` | edited |
+| The clone has no folder `GUIDE` | gone: renamed or removed here |
+| Command 4 prints anything | outdated |
+| None of these | installed |
+
+```bash
+git -C CLONE read-tree COMMIT
+git -C CLONE --work-tree=PROJECT/.claude/skills diff --stat -- GUIDE ":(exclude)GUIDE/evals" ":(exclude)GUIDE/tests"
+git -C CLONE --work-tree=PROJECT/.claude/skills ls-files --others -- GUIDE
+git -C CLONE diff --stat COMMIT HEAD -- GUIDE ":(exclude)GUIDE/evals" ":(exclude)GUIDE/tests"
+```
+
+If the clone doesn't know `COMMIT`, treat the guide as edited.
+
+The hook is `.claude/hooks/require_guides.py`. It is installed if the first number below is the same as the second, outdated if
+it is somewhere in the list, and edited if it is not in the list:
+
+```bash
+git -C CLONE hash-object --path=hooks/require_guides.py PROJECT/.claude/hooks/require_guides.py
+git -C CLONE rev-parse HEAD:hooks/require_guides.py
+git -C CLONE rev-list --objects HEAD -- hooks/require_guides.py
+```
+
+If the person has a folder with the name of a guide in `~/.claude/skills`, tell them: on this computer Claude uses that one
+instead of the project's. See [Remove an install on your computer](#remove-an-install-on-your-computer).
+
+### Copy a guide
+
+Only for a guide that is not installed, or outdated.
+
+1. If the guide is outdated, note which files it no longer has. This prints them, as paths inside `.claude/skills`:
+
+   ```bash
+   git -C CLONE diff --name-only --no-renames --diff-filter=D COMMIT HEAD -- GUIDE
+   ```
+
+2. Write `.claude/skills/GUIDE/.copied-from`, with these two lines and the commit that `git -C CLONE rev-parse HEAD` prints:
+
+   ```text
+   Copied from ATDD-DEV/skills. Don't edit these files here: change the guide there, then run /atdd-skills:update.
+   commit: 0123456789abcdef0123456789abcdef01234567
+   ```
+
+   Do this before you copy anything. Claude Code protects `.claude`, so it may ask the person first. If you may not write this
+   file, stop the whole job: nothing has changed yet. Tell them to run the command again and allow changes in `.claude` for
+   this session.
+3. Copy the guide. Use this command, and don't copy files in another way: it takes only what belongs in a project.
+
+   ```bash
+   git -C CLONE --work-tree=PROJECT/.claude/skills checkout HEAD -- GUIDE ":(exclude)GUIDE/evals" ":(exclude)GUIDE/tests"
+   ```
+
+4. Delete the files from step 1.
+
+### Delete a guide
+
+Only for a guide that is installed, outdated or gone. This also stops when somebody changed a file and didn't commit it:
+
+```bash
+git -C PROJECT rm -r -q -- .claude/skills/GUIDE
+```
+
+### Copy the hook
+
+1. If the hook is edited, show the change and ask first. Then:
+
+   ```bash
+   git -C CLONE --work-tree=PROJECT/.claude checkout HEAD -- hooks/require_guides.py
+   ```
+
+2. The clone's `hooks/settings.json` has the settings that run it. If the project has no `.claude/settings.json`, copy that
+   file there with `cp`. Otherwise, delete every hook in the project's file whose command has `require_guides.py` in it, and
+   add the ones from the clone's file. Keep everything else, and copy the commands exactly.
 
 ### The line that names the guides
 
@@ -85,13 +198,6 @@ by its full name. If the line has short names, such as `django`, replace them. I
 ```markdown
 - Style guides: django-style-guide, task-workflow-style-guide
 ```
-
-### Finish
-
-1. If you changed anything, run `install.py list PROJECT` to check that every guide the project has is `installed`.
-2. If anything changed, show what changed in Git, and repeat any note the script printed that still applies. Tell the person to
-   review and commit it, then restart Claude Code.
-3. Delete the clone if you made it for this.
 
 ## Good to know
 
@@ -110,19 +216,18 @@ refused until Claude has loaded the guide, once per session.
 
 - It makes Claude open the guide. It can't make sure that every rule is followed.
 - **Start Claude Code in the project's top folder.** It doesn't read a project's settings from a folder above or below it.
-- It needs Python 3.9 or later. Without it nothing is blocked, and Claude Code says at the start that the check is off.
+- **Nobody needs Python.** With Python 3.9 or later, Claude is stopped until it has loaded the guide. Without it, or on Windows
+  without Git Bash, nothing is ever blocked: Claude only gets a reminder at the start of a session.
 - Claude Code asks each person once whether they trust the folder. The hook runs only after that.
 - Files changed by a shell command are checked at the commit, not before, and only if the command names them.
 
 ## Remove an install on your computer
 
 Before 28 December 2026, the skills could also be linked into `~/.claude/skills`, and the hook could go into your own
-settings. First run `/atdd-skills:setup` in each project that needs them. Then, in the clone you installed from:
+settings. First run `/atdd-skills:setup` in each project that needs them. Then:
 
-```bash
-find ~/.claude/skills -maxdepth 1 -type l -lname "$PWD/*" -print -delete    # only links into this clone
-python3 hooks/require_guides.py uninstall                                   # keeps a backup of your settings
-```
+1. In `~/.claude/skills`, delete the links whose name ends in `-style-guide`.
+2. In `~/.claude/settings.json`, delete every hook whose command has `require_guides.py` in it.
 
 Restart Claude Code afterwards.
 

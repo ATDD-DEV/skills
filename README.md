@@ -31,7 +31,8 @@ Then open Claude Code in a project's top folder and use its commands:
 | `/atdd-skills:update` | Brings the project's style guides up to date |
 | `/atdd-skills:uninstall` | Removes the style guides and their configuration from the project |
 
-No command commits anything: you review the changes first. You need access to this repository on GitHub.
+No command commits anything: you review the changes first. You need Git and access to this
+repository on GitHub. It works on Linux, macOS and Windows, and nobody needs Python.
 
 The plugin holds only these commands. The guides are copied into the project, so everyone who clones it has the same version,
 without the plugin and without access to this repository.
@@ -42,11 +43,11 @@ install.
 ## Add or change a skill
 
 Create `<name>/SKILL.md` with `name:` (the same as the folder) and `description:` in its frontmatter. To try it before you push,
-commit it and run `python3 install.py add PROJECT <name>` in your clone. The plugin's commands run the same script.
+copy its folder into the `.claude/skills` folder of a project.
 
 After changing a skill's scripts, run its tests:
 
 ```bash
 python3 -m unittest discover -s <skill>/tests
-python3 -m unittest discover -s tests            # after changing install.py, the hook, the plugin or SETUP.md
+python3 -m unittest discover -s tests            # after changing the hook, the plugin or SETUP.md
 ```
