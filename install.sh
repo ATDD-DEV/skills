@@ -67,7 +67,7 @@ explain() {
 # Older versions of this script linked them there.
 note_personal() {
   [ -f "$personal/$1/SKILL.md" ] && [ -f "$skills/$1/SKILL.md" ] || return 0
-  echo "note      $1: on this computer Claude uses $personal/$1 instead of the project's copy. Remove it (see the README)"
+  echo "note      $1: on this computer Claude uses $personal/$1 instead of the project's copy. Remove it (see SETUP.md)"
 }
 
 # The committed hook, in $stage. A copy that matches no committed version was edited in the project.
