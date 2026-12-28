@@ -42,8 +42,8 @@ install.
 
 ## Add or change a skill
 
-Create `<name>/SKILL.md` with `name:` (the same as the folder) and `description:` in its frontmatter. To try it before you push,
-copy its folder into the `.claude/skills` folder of a project.
+Create `<name>/SKILL.md` with `name:` (the same as the folder), `description:` and `license:` in its frontmatter.
+To try it before you push, copy its folder into the `.claude/skills` folder of a project.
 
 After changing a skill's scripts, run its tests:
 
@@ -51,3 +51,8 @@ After changing a skill's scripts, run its tests:
 python3 -m unittest discover -s <skill>/tests
 python3 -m unittest discover -s tests            # after changing the hook, the plugin or SETUP.md
 ```
+
+## License
+
+[MIT](LICENSE). You may use, copy and change the guides, also in projects for clients, if you keep the license notice. Each
+guide has it in its frontmatter, so it goes along into your projects.
