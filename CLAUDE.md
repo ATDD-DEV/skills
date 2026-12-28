@@ -23,6 +23,8 @@
   `.claude-plugin/marketplace.json`. Push the tag right after it is merged: until then, nobody can install the plugin. The next
   pull request that changes something sets the next version with `-dev`, and leaves `ref` alone.
 - A pushed `v*` tag is never moved or deleted: `.github/rulesets/release-tags.json`.
+- No branch is named like a release, such as `v0.2.0`: installing the plugin would take the branch instead of the tag.
+  `.github/rulesets/version-branches.json` refuses it.
 
 ## Changelog
 

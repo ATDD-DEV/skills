@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The commands always use the release itself. Before, a branch with the same name as the release was used instead, without a
+  warning (#50).
+
 ## v0.1.0 - 2026-12-28
 
 The first release. The automatic tests run on Linux, macOS and Windows (#32). They don't try the commands with Claude itself.
