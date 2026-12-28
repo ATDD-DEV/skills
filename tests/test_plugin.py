@@ -1,4 +1,5 @@
 """The plugin's commands only point to SETUP.md, so what they point to must be there."""
+import json
 import re
 import unittest
 from pathlib import Path
@@ -28,6 +29,11 @@ class TestPlugin(unittest.TestCase):
             with self.subTest(path.parent.name):
                 frontmatter = path.read_text(encoding="utf-8").split("\n---\n")[0]
                 self.assertIn(f"\nlicense: MIT, {owner}", frontmatter)
+
+    def test_the_changelog_is_about_the_version_of_the_plugin(self):
+        version = json.loads((REPO / "plugin/.claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"]
+        newest = re.search(r"^## (\S+)", (REPO / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)[1]
+        self.assertEqual(newest, "Unreleased" if version.endswith("-dev") else f"v{version}")
 
 
 if __name__ == "__main__":
