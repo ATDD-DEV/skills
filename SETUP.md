@@ -208,7 +208,7 @@ by its full name. If the line has short names, such as `django`, replace them. I
 - **A skill in `~/.claude/skills` hides the project's copy** with the same name, so you would follow other rules than your
   team. The commands say when you have one. [Remove it](#remove-an-install-on-your-computer).
 - **A guide with shell scripts has a `.gitattributes` file**, which keeps Linux line endings in it on every computer. Commit it
-  with the guide: Bash can't run the scripts with Windows line endings.
+  with the guide: only Git Bash can run the scripts with Windows line endings.
 - If the project formats or lints every file, leave out `.claude/skills`: a reformatted copy counts as edited.
 
 ## How Claude is made to open the guides
