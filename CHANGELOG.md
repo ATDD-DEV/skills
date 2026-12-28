@@ -24,7 +24,7 @@ Tested on Linux only so far. Windows and macOS are not tested yet (#32).
 
 - On Windows without Git Bash, the hook no longer blocks every edit it covers (#29).
 - The scripts of `task-workflow`, `changelog` and `release-version` no longer stop with a syntax error when Git writes Windows
-  line endings (`core.autocrlf=true`). Not tried on Windows yet (#30).
+  line endings (`core.autocrlf=true`). Git Bash on Windows accepted those already; Bash on Linux and macOS did not (#30).
 
 ### Upgrading
 
