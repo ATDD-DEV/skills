@@ -42,9 +42,16 @@ install.
 
 ## Versions
 
-[CHANGELOG.md](CHANGELOG.md) says what changed. `claude plugin list` shows which version of the commands you have, and
-`claude plugin update atdd-skills@atdd-dev` gets the newest. The guides have no version of their own: each command copies the
-newest ones from `main`, and `/atdd-skills:list_style` shows which of yours are outdated.
+[CHANGELOG.md](CHANGELOG.md) says what changed. `claude plugin list` shows which version of the commands you have. To get the
+newest, run both of these in a terminal, then restart Claude Code:
+
+```bash
+claude plugin marketplace update atdd-dev
+claude plugin update atdd-skills@atdd-dev
+```
+
+The guides have no version of their own: each command copies the newest ones from `main`, and `/atdd-skills:list_style` shows
+which of yours are outdated.
 
 ## Add or change a skill
 
