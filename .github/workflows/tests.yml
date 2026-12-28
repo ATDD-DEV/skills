@@ -1,0 +1,32 @@
+# Runs the tests of the guides, the hook and SETUP.md. Only on macOS so far: Linux and Windows are still to do (#32).
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # With what every Mac has: Bash 3.2, and Apple's Python 3.9, the oldest version that the hook supports.
+      - name: Run all tests
+        run: |
+          sw_vers -productVersion; /bin/bash --version | head -1; git --version; /usr/bin/python3 --version
+          failed=0
+          for tests in tests */tests; do
+            echo "== $tests"
+            /usr/bin/python3 -m unittest discover -s "$tests" || { failed=1; echo "::error::Tests failed in $tests"; }
+          done
+          exit $failed
