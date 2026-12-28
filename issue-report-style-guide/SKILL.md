@@ -40,7 +40,7 @@ when the tracker has fields for them.
 
 **Where:** production, 1.4.2, Chrome on Windows. Not tried elsewhere.
 
-**Who and how bad:** every visitor without a phone number, every time. No way around it. Severity: high.
+**Who and how bad:** every visitor without a phone number, every time. No way around it.
 
 **Evidence:** `IntegrityError: null value in column "phone"` in the server log, 2026-12-26 10:14 UTC
 
@@ -52,7 +52,8 @@ when the tracker has fields for them.
   They say when the bug is fixed. If nobody has decided what should happen, that is a question to ask, not a bug yet.
 - **Steps:** the shortest list that shows it, from a known starting point, with the data that matters.
 - **Where:** version or commit, environment, browser or device when it plays a part. Say what was **not** tried.
-- **Who and how bad:** who meets it, how often, and whether there is a way around it.
+- **Who and how bad:** who meets it, how often, and whether there is a way around it. The severity itself is a label or a
+  field, not text: see "Severity and priority".
 - **Evidence:** the lines of the log that matter, with the time and time zone. Not the whole log.
 
 **Size it to the bug.** The form above is for a bug someone hit and others must reproduce. A misaligned icon needs a title,
@@ -85,8 +86,12 @@ wait; a misspelled company name on the home page is minor and cannot. Use the pr
 | Medium | Something fails, but there is a way around it, or few people meet it |
 | Low | Looks wrong, works |
 
-Give the severity with its reason. **Propose** a priority; the person responsible for the work decides it. If everything is
-high, nothing is.
+**Severity goes in the tracker's own field, or in a label** such as `severity: high`, so people can filter by it and there
+is one place to change it. Its reason stays in the text, under *Who and how bad*. Use the project's labels if it has them.
+If not, create the one you need. If you can't, tell the user which severity you mean. Only where there is no field and no
+label, such as in a `TASKS.md`, does it go in the text.
+
+**Propose** a priority; the person responsible for the work decides it. If everything is high, nothing is.
 
 ## A feature or a change
 
