@@ -53,8 +53,8 @@ claude plugin marketplace update atdd-dev
 claude plugin update atdd-skills@atdd-dev
 ```
 
-The guides have no version of their own: each command copies the newest ones from `main`, and `/atdd-skills:list_style` shows
-which of yours are outdated.
+The guides have no version of their own: each command copies them from the newest release, and `/atdd-skills:list_style` shows
+which of yours are outdated. What is on `main` but not released yet reaches nobody.
 
 ## Add or change a skill
 

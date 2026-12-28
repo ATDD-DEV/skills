@@ -2,8 +2,8 @@
 
 ## Changing `main`
 
-- **`main` changes only through a pull request,** however small the change is: every `/atdd-skills` command follows what is on
-  `main`, so a mistake there reaches everyone at once. Make a branch from `origin/main`, push that, and open a pull request.
+- **`main` changes only through a pull request,** however small the change is: the next release is made from it. Make a branch
+  from `origin/main`, push that, and open a pull request.
 - Merge a pull request only when the user says so.
 - The GitHub ruleset in `.github/rulesets/main.json` refuses everything else. Never switch it off or go around it.
 
@@ -14,10 +14,15 @@
 - Releases: tagged on `main`
 - Contract, what must keep working for people who don't update their plugin:
   - the names of the commands and of the guides
-  - the headings in `SETUP.md` that the commands name. An installed command reads the newest `SETUP.md`, so a renamed heading
-    breaks it at once.
+  - the headings in `SETUP.md` that the commands name. An installed command reads the `SETUP.md` of the newest release, so a
+    renamed heading breaks it.
   - the `commit:` line in `.copied-from`, and the `Style guides` line in a project's `CLAUDE.md`
-- **A change in `plugin/` reaches people only when the version goes up.** Changes to the guides and `SETUP.md` reach them at once.
+- **People get a change with a release, not with a merge.** The commands copy the guides from the newest `v*` tag that has no `-`,
+  and the marketplace takes the commands from the tag in its `ref`.
+- **The pull request of a release** sets the version, renames `Unreleased` in the changelog, and sets `ref` in
+  `.claude-plugin/marketplace.json`. Push the tag right after it is merged: until then, nobody can install the plugin. The next
+  pull request that changes something sets the next version with `-dev`, and leaves `ref` alone.
+- A pushed `v*` tag is never moved or deleted: `.github/rulesets/release-tags.json`.
 
 ## Changelog
 
