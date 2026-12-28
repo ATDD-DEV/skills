@@ -1,4 +1,4 @@
-# Runs the tests of the guides, the hook and SETUP.md. Only on macOS so far: Linux and Windows are still to do (#32).
+# Runs the tests of the guides, the hook and SETUP.md on Linux, macOS and Windows.
 name: Tests
 
 on:
@@ -14,19 +14,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  macos:
-    name: macOS
-    runs-on: macos-latest
+  tests:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    strategy:
+      fail-fast: false  # a failure on one system must not hide what happens on the others
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest, python: python3 }
+          # What every Mac has: Bash 3.2, and Apple's Python 3.9, the oldest version that the hook supports.
+          - { name: macOS, os: macos-latest, python: /usr/bin/python3 }
+          # The tests run the scripts in Git Bash, on files with the line endings that Git for Windows writes.
+          - { name: Windows, os: windows-latest, python: python }
     steps:
       - uses: actions/checkout@v7
-      # With what every Mac has: Bash 3.2, and Apple's Python 3.9, the oldest version that the hook supports.
       - name: Run all tests
+        shell: bash
+        env:
+          PYTHON: ${{ matrix.python }}
         run: |
-          sw_vers -productVersion; /bin/bash --version | head -1; git --version; /usr/bin/python3 --version
+          uname -a; bash --version | head -1; git --version; "$PYTHON" --version
           failed=0
           for tests in tests */tests; do
             echo "== $tests"
-            /usr/bin/python3 -m unittest discover -s "$tests" || { failed=1; echo "::error::Tests failed in $tests"; }
+            "$PYTHON" -m unittest discover -s "$tests" || { failed=1; echo "::error::Tests failed in $tests"; }
           done
           exit $failed

@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Tests for changelog_check.sh and the eval fixtures.  Run: python3 -m unittest discover -s changelog-style-guide/tests"""
 import json
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent
+# On Windows, plain "bash" starts the one of WSL. The scripts are for Git Bash, which comes with Git.
+BASH = "bash" if os.name != "nt" else str(Path(subprocess.check_output(["git", "--exec-path"], text=True).strip()).parents[2] / "bin/bash.exe")
 
 
 class TestChangelogCheck(unittest.TestCase):
@@ -14,7 +17,7 @@ class TestChangelogCheck(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "CHANGELOG.md"
             f.write_text(text, encoding="utf-8")
-            return subprocess.run(["bash", str(SKILL / "scripts" / "changelog_check.sh"), str(f), *args],
+            return subprocess.run([BASH, str(SKILL / "scripts" / "changelog_check.sh"), str(f), *args],
                                   capture_output=True, text=True)
 
     def ok(self, text, *args):
@@ -34,7 +37,7 @@ class TestChangelogCheck(unittest.TestCase):
 
     def test_missing_file_and_no_entries(self):
         self.assertEqual(self.check("# Changelog\n").returncode, 2)
-        r = subprocess.run(["bash", str(SKILL / "scripts" / "changelog_check.sh"), "/nonexistent"], capture_output=True)
+        r = subprocess.run([BASH, str(SKILL / "scripts" / "changelog_check.sh"), "/nonexistent"], capture_output=True)
         self.assertEqual(r.returncode, 2)
 
     def test_breaking_change_outside_its_section(self):
@@ -88,7 +91,7 @@ class TestEvalFixtures(unittest.TestCase):
         evals = json.loads((SKILL / "evals" / "evals.json").read_text(encoding="utf-8"))["evals"]
         with tempfile.TemporaryDirectory() as d:
             for name in [e["fixture"] for e in evals if "fixture" in e]:
-                r = subprocess.run(["bash", str(SKILL / "evals" / "make_fixture.sh"), name, f"{d}/{name}"],
+                r = subprocess.run([BASH, str(SKILL / "evals" / "make_fixture.sh"), name, f"{d}/{name}"],
                                    capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, name + r.stderr)
 

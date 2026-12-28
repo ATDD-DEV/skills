@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Tests for release_check.sh and the eval fixtures.  Run: python3 -m unittest discover -s release-version-style-guide/tests"""
 import json
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent
+# On Windows, plain "bash" starts the one of WSL. The scripts are for Git Bash, which comes with Git.
+BASH = "bash" if os.name != "nt" else str(Path(subprocess.check_output(["git", "--exec-path"], text=True).strip()).parents[2] / "bin/bash.exe")
 
 
 class TestReleaseCheck(unittest.TestCase):
@@ -35,7 +38,7 @@ class TestReleaseCheck(unittest.TestCase):
             self.git(self.w, "push", "-q", "-u", "origin", "main")
 
     def check(self, *args):
-        return subprocess.run(["bash", str(SKILL / "scripts" / "release_check.sh"), *args, "--in", "VERSION", "--repo",
+        return subprocess.run([BASH, str(SKILL / "scripts" / "release_check.sh"), *args, "--in", "VERSION", "--repo",
                                str(self.w)], capture_output=True, text=True)
 
     def ready(self, *args):
@@ -130,7 +133,7 @@ class TestEvalFixtures(unittest.TestCase):
         evals = json.loads((SKILL / "evals" / "evals.json").read_text(encoding="utf-8"))["evals"]
         with tempfile.TemporaryDirectory() as d:
             for name in [e["fixture"] for e in evals if "fixture" in e]:
-                r = subprocess.run(["bash", str(SKILL / "evals" / "make_fixture.sh"), name, f"{d}/{name}"],
+                r = subprocess.run([BASH, str(SKILL / "evals" / "make_fixture.sh"), name, f"{d}/{name}"],
                                    capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, name + r.stderr)
 

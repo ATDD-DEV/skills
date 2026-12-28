@@ -10,6 +10,8 @@ import unittest
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent
+# On Windows, plain "bash" starts the one of WSL. The scripts are for Git Bash, which comes with Git.
+BASH = "bash" if os.name != "nt" else str(Path(subprocess.check_output(["git", "--exec-path"], text=True).strip()).parents[2] / "bin/bash.exe")
 URL = ["--title", "Shop's docs", "--url", "https://docs.example.com"]
 
 
@@ -23,26 +25,26 @@ class Base(unittest.TestCase):
         self.site = self.root / "docs"
 
     def scaffold(self, *args, code=0):
-        out = subprocess.run([sys.executable, str(SKILL / "scripts/scaffold.py"), ".", *args], cwd=self.root, capture_output=True, text=True)
+        out = subprocess.run([sys.executable, str(SKILL / "scripts/scaffold.py"), ".", *args], cwd=self.root, capture_output=True, encoding="utf-8")
         self.assertEqual(out.returncode, code, out.stdout + out.stderr)
         return out.stdout + out.stderr
 
 
 class TestScaffold(Base):
     def config(self, guide="user"):
-        return (self.site / f"{guide}_guide/.vitepress/config.ts").read_text()
+        return (self.site / f"{guide}_guide/.vitepress/config.ts").read_text(encoding="utf-8")
 
     def test_fills_every_placeholder(self):
         self.scaffold(*URL, "--locales", "en,fr,ar", "--repo-url", "https://github.com/org/shop", "--branch", "develop", "--github-pages")
-        self.assertIn("const PRODUCT = 'Shop\\'s docs';", (self.site / "guide.config.ts").read_text())
+        self.assertIn("const PRODUCT = 'Shop\\'s docs';", (self.site / "guide.config.ts").read_text(encoding="utf-8"))
         self.assertIn("https://github.com/org/shop/edit/develop/docs/developer_guide/:path", self.config("developer"))
         self.assertIn("fr: {name: 'Guide utilisateur', description: 'Comment utiliser Shop\\'s docs,", self.config())
-        self.assertIn("reviewed: false", (self.site / "user_guide/ar/index.md").read_text())
+        self.assertIn("reviewed: false", (self.site / "user_guide/ar/index.md").read_text(encoding="utf-8"))
         self.assertIn("branches: [develop]", (self.root / ".github/workflows/docs.yml").read_text())
         self.assertTrue(os.access(self.site / "scripts/release.sh", os.X_OK))
         for p in [*self.root.rglob("*")]:
             if p.is_file():
-                self.assertIsNone(re.search(r"__[A-Z_]+__", p.read_text(errors="ignore")), p)
+                self.assertIsNone(re.search(r"__[A-Z_]+__", p.read_text(encoding="utf-8", errors="ignore")), p)
 
     def test_git_ignores_what_vitepress_makes(self):
         self.scaffold(*URL)
@@ -54,8 +56,9 @@ class TestScaffold(Base):
     def test_leaves_existing_docs_alone(self):
         (self.site / "ops").mkdir(parents=True)
         (self.site / "notes.md").write_text("old\n")
+        (self.site / "الطلب.md").touch()
         (self.site / "ops/deploy.md").write_text("old\n")
-        self.assertIn("left as it was: notes.md, ops", self.scaffold(*URL))
+        self.assertIn("left as it was: notes.md, ops, الطلب.md", self.scaffold(*URL))
         self.assertEqual((self.site / "notes.md").read_text() + (self.site / "ops/deploy.md").read_text(), "old\nold\n")
 
     def test_changes_nothing_when_a_name_is_taken(self):
@@ -140,7 +143,7 @@ class TestRelease(Base):
         self.protected = ["--host-protected", "--netrc", str(self.login)]
 
     def release(self, *args, code=0, **env):
-        out = subprocess.run(["bash", str(self.site / "scripts/release.sh"), *args], capture_output=True, text=True, env={**self.env, **env})
+        out = subprocess.run([BASH, str(self.site / "scripts/release.sh"), *args], capture_output=True, text=True, env={**self.env, **env})
         self.assertEqual(out.returncode, code, out.stdout + out.stderr)
         return out.stdout + out.stderr
 
