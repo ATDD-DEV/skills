@@ -27,6 +27,12 @@ The skills are installed with a Claude Code plugin. Add it once:
 /plugin install atdd-skills --marketplace https://github.com/ATDD-DEV/skills.git
 ```
 
+Or, in a terminal:
+
+```bash
+claude plugin install atdd-skills --marketplace https://github.com/ATDD-DEV/skills.git
+```
+
 Then open Claude Code in a project's top folder and use its commands:
 
 | Command | What it does |
