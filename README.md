@@ -34,10 +34,6 @@ Then open Claude Code in a project's top folder and use its commands:
 | `/atdd-skills:update` | Brings the project's style guides up to date |
 | `/atdd-skills:uninstall` | Removes the style guides and their configuration from the project |
 
-**Commit after each command that changes something.** No command commits anything, so that you can review the changes first. The
-next one stops if they are not committed yet, to protect your work. `/atdd-skills:list_style` changes nothing,
-so it runs either way.
-
 You need Git and access to this repository on GitHub, and nothing else for the commands themselves. They work on Linux, macOS and
 Windows.
 
