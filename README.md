@@ -14,16 +14,34 @@ This project teaches Claude Code to follow good practices when it develops softw
 
 ## Install in a project
 
-Open Claude Code in the project's top folder and paste this. Use the same prompt later to bring the skills up to date.
+Add the commands to your Claude Code once:
+
+```text
+/plugin install atdd-skills --marketplace https://github.com/ATDD-DEV/skills.git
+```
+
+Then open Claude Code in a project's top folder and use them there:
+
+| Command | What it does |
+|---|---|
+| `/atdd-skills:setup` | Prepares the project and asks which style guides you want |
+| `/atdd-skills:add_style` | Adds a style guide later |
+| `/atdd-skills:remove_style` | Removes a style guide |
+| `/atdd-skills:list_style` | Shows every style guide, and which ones this project has |
+| `/atdd-skills:update` | Brings the project's style guides up to date |
+| `/atdd-skills:uninstall` | Removes the style guides and their configuration from the project |
+
+No command commits anything: you review the changes first. You need access to this repository on GitHub.
+
+The plugin holds only these commands. The guides are copied into the project, so everyone who clones it has the same version,
+without the plugin and without access to this repository.
+
+If you don't want the plugin, paste this instead:
 
 ```text
 Clone https://github.com/ATDD-DEV/skills into a temporary folder and follow its SETUP.md to install the skills in this project.
 ```
 
-Claude asks you which skills to install, and leaves the commit to you. You need access to this repository on GitHub; the
-people who clone your project don't.
-
-The skills go into each project, not on your computer, so everyone who clones the project has the same version.
 [SETUP.md](SETUP.md) has the steps Claude follows, how to install by hand, how to make Claude open the guides, and how to
 remove an older install.
 
@@ -36,5 +54,5 @@ After changing a skill's scripts, run its tests:
 
 ```bash
 python3 -m unittest discover -s <skill>/tests
-python3 -m unittest discover -s tests            # after changing install.sh
+python3 -m unittest discover -s tests            # after changing install.sh, the hook, the plugin or SETUP.md
 ```

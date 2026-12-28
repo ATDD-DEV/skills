@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copy skills into a project's .claude/skills, to commit there. A teammate gets them with the clone.
+# Copy skills into a project's .claude/skills, to commit there, or take them out again. A teammate gets them with the clone.
 # It only installs into a project, never into ~/.claude: a personal skill hides the project's one with the same name.
 #
 #   ./install.sh --project DIR SKILL...      Copy these skills, or bring their copies up to date.
@@ -7,10 +7,14 @@
 #                                            Also add the hook that makes Claude open the guides the project names.
 #   ./install.sh --project DIR               Bring every skill copied before up to date, and the hook.
 #   ./install.sh --project DIR --check       Only compare. Exit 1 when a copy is behind, edited or missing.
+#   ./install.sh --project DIR --list        Show every skill there is, and which ones this project has.
+#   ./install.sh --project DIR --remove SKILL...
+#                                            Delete these copies.
+#   ./install.sh --project DIR --uninstall   Delete every copy, and the hook with its settings.
 #
 # A copy is the committed version in this clone, without evals/ and tests/. Its .copied-from file records which one.
 # It stops, and changes nothing, when a copy was edited in the project, is newer than this clone, was not made by this
-# script, or would be ignored by the project's Git. It never commits.
+# script, or would be ignored by the project's Git. It deletes only copies that nobody edited. It never commits.
 set -eu
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 repo="$(cd "$(dirname "$0")" && pwd)"
@@ -82,8 +86,15 @@ hook_state() {
   else echo edited; fi
 }
 
-project_skills() {
-  local name bad=0 state n
+# The skills this clone has.
+all_skills() {
+  git -C "$repo" ls-tree -d --name-only HEAD | while read -r name; do
+    if git -C "$repo" cat-file -e "HEAD:$name/SKILL.md" 2>/dev/null; then echo "$name"; fi
+  done
+}
+
+# Set $project, $skills and $stage, or stop when this isn't a project to work in.
+open_project() {
   [ -d "$project" ] || die "no such folder: $project"
   project="$(cd "$project" && pwd -P)"
   [ "$(git -C "$project" rev-parse --is-inside-work-tree 2>/dev/null)" = true ] || die "$project is not a Git repository, so there is no team to share with"
@@ -93,19 +104,74 @@ project_skills() {
     die "$repo is not a clone of the skills repository, so a copy could not be traced"
   skills="$project/.claude/skills"
   if [ -L "$project/.claude" ] || [ -L "$skills" ]; then die ".claude/skills is a link in this project: it would not reach the team"; fi
+  stage="$(mktemp -d)"; new=""
+  trap 'rm -rf "$stage" ${new:+"$new"}' EXIT
+}
 
+check_name() { case "$1" in ''|*[!A-Za-z0-9_-]*) die "not a skill name: $1" ;; esac; }
+stage_hook() { git -C "$repo" show HEAD:hooks/require_guides.py > "$stage/require_guides.py" 2>/dev/null || die "this clone has no hook"; }
+
+list_skills() {
+  local name state copy
+  for name in $(all_skills); do
+    stage_skill "$name"; state="$(state_of "$name")"
+    case "$state" in absent) state="not installed" ;; current) state=installed ;; behind) state=outdated ;; foreign) state="not ours" ;; esac
+    printf '%-14s %s\n' "$state" "$name"
+  done
+  for copy in "$skills"/*/; do
+    name="$(basename "$copy")"
+    if [ -f "$copy/.copied-from" ] && [ ! -d "$stage/$name" ]; then printf '%-14s %s\n' gone "$name"; fi
+  done
+  stage_hook; state="$(hook_state)"
+  case "$state" in absent) state="not installed" ;; current) state=installed ;; behind) state=outdated ;; esac
+  printf '%-14s %s\n' "$state" "the hook"
+}
+
+# Look at everything first, so that it deletes all of them or none.
+remove_skills() {
+  local name copy bad=0 state=absent
+  if [ $uninstall -eq 1 ]; then
+    for copy in "$skills"/*/; do
+      if [ -f "$copy/.copied-from" ]; then set -- "$@" "$(basename "$copy")"; fi
+    done
+    stage_hook; state="$(hook_state)"
+    if [ "$state" = edited ]; then echo "EDITED    the hook, or newer than this clone: $hook_file" >&2; bad=1; fi
+  fi
+  for name in "$@"; do
+    check_name "$name"; copy="$skills/$name"
+    if [ -L "$copy" ] || { [ -e "$copy" ] && [ ! -f "$copy/.copied-from" ]; }; then
+      echo "NOT OURS  $name: .claude/skills/$name was not made by this script" >&2; bad=1
+    elif [ ! -e "$copy" ]; then echo "MISSING   $name: not in this project" >&2; bad=1
+    elif [ "$(content_hash "$copy")" != "$(field "$copy" content)" ]; then
+      echo "EDITED    $name: changed inside the project. Move the change to the skills repository, or delete .claude/skills/$name yourself" >&2; bad=1
+    fi
+  done
+  [ $bad -eq 0 ] || die "nothing was removed"
+
+  if [ $uninstall -eq 1 ]; then
+    if [ "$state" != absent ] || grep -qs require_guides.py "$project/.claude/settings.json"; then
+      command -v python3 >/dev/null || die "taking out the hook needs python3. Nothing was removed"
+      python3 -I "$stage/require_guides.py" uninstall "$project" || die "the hook was not removed, and neither was anything else"
+      if [ "$(tr -d '[:space:]' < "$project/.claude/settings.json" 2>/dev/null)" = '{}' ]; then rm "$project/.claude/settings.json"; fi
+      echo "removed   the hook"
+    elif [ $# -eq 0 ]; then echo "Nothing to remove: this project has no copy from this repository"; return 0; fi
+  fi
+  for name in "$@"; do rm -rf "${skills:?}/$name"; echo "removed   $name"; done
+  rmdir "$skills" "$project/.claude/hooks" "$project/.claude" 2>/dev/null || true
+  echo "Not committed. If CLAUDE.md or AGENTS.md has a 'Style guides' line, update it too."
+}
+
+project_skills() {
+  local name bad=0 state n
   if [ $# -eq 0 ]; then
     for name in "$skills"/*/; do
       if [ -f "$name/.copied-from" ]; then set -- "$@" "$(basename "$name")"; fi
     done
-    [ $# -gt 0 ] || [ $hook -eq 1 ] || [ -f "$project/$hook_file" ] || die "no skill was copied into this project yet. Name the ones it needs:$(git -C "$repo" ls-tree -d --name-only HEAD |
-      while read -r name; do git -C "$repo" cat-file -e "HEAD:$name/SKILL.md" 2>/dev/null && printf ' %s' "$name"; done; true)"
+    [ $# -gt 0 ] || [ $hook -eq 1 ] || [ -f "$project/$hook_file" ] || die "no skill was copied into this project yet. Name the ones it needs: $(all_skills | paste -sd ' ' -)"
   fi
 
-  stage="$(mktemp -d)"; new=""
-  trap 'rm -rf "$stage" ${new:+"$new"}' EXIT
   for name in "$@"; do
-    case "$name" in ''|*[!A-Za-z0-9_-]*) die "not a skill name: $name" ;; esac
+    check_name "$name"
     stage_skill "$name" || [ -e "$skills/$name" ] || die "this clone has no skill called $name"
   done
 
@@ -115,7 +181,7 @@ project_skills() {
     for name in .claude/hooks .claude/settings.json "$hook_file"; do
       [ ! -L "$project/$name" ] || die "$name is a link in this project: it would not reach the team"
     done
-    git -C "$repo" show HEAD:hooks/require_guides.py > "$stage/require_guides.py" 2>/dev/null || die "this clone has no hook"
+    stage_hook
     hooked="$(hook_state)"
   fi
 
@@ -184,13 +250,16 @@ project_skills() {
   fi
 }
 
-check=0; hook=0; project=""
+check=0; hook=0; list=0; remove=0; uninstall=0; project=""
 count=$#
 while [ "$count" -gt 0 ]; do
   arg="$1"; shift; count=$((count - 1))
   case "$arg" in
     --check) check=1 ;;
     --hook) hook=1 ;;
+    --list) list=1 ;;
+    --remove) remove=1 ;;
+    --uninstall) uninstall=1 ;;
     --project) [ "$count" -gt 0 ] || die "--project needs the project's folder"; project="$1"; shift; count=$((count - 1))
       [ -n "$project" ] || die "--project needs the project's folder" ;;
     -h|--help) sed -n '2,/^set -eu/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
@@ -200,4 +269,11 @@ while [ "$count" -gt 0 ]; do
 done
 
 [ -n "$project" ] || die "name the project to install into: ./install.sh --project DIR SKILL... (see --help)"
-project_skills "$@"
+[ $((check + list + remove + uninstall)) -le 1 ] || die "use one of --check, --list, --remove and --uninstall"
+[ $hook -eq 0 ] || [ $((list + remove + uninstall)) -eq 0 ] || die "--hook only goes with installing or --check"
+[ $((list + uninstall)) -eq 0 ] || [ $# -eq 0 ] || die "--list and --uninstall take no skill names"
+[ $remove -eq 0 ] || [ $# -gt 0 ] || die "name the skills to remove, or use --uninstall for all of them"
+open_project
+if [ $list -eq 1 ]; then list_skills
+elif [ $((remove + uninstall)) -eq 1 ]; then remove_skills "$@"
+else project_skills "$@"; fi

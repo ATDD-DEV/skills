@@ -256,6 +256,89 @@ class TestHook(Base):
         self.run_it("--hook", code=2)
 
 
+class TestRemove(Base):
+    def setUp(self):
+        super().setUp()
+        self.write(self.repo / "hooks/require_guides.py", (INSTALL.parent / "hooks/require_guides.py").read_text(encoding="utf-8"))
+        self.commit(self.repo)
+        self.settings = self.project / ".claude/settings.json"
+
+    def everything(self):
+        return {str(p.relative_to(self.project)): p.read_bytes() for p in self.project.rglob("*") if p.is_file() and ".git" not in p.parts}
+
+    def refuses(self, word, *args):
+        before = self.everything()
+        self.assertIn(word, self.to_project(*args, code=2))
+        self.assertEqual(self.everything(), before)
+
+    def test_list(self):
+        self.assertRegex(self.to_project("--list"), r"not installed +a-style-guide\nnot installed +b-style-guide\nnot installed +the hook")
+        self.assertEqual(self.everything(), {})
+        self.to_project("--hook", "a-style-guide")
+        self.assertRegex(self.to_project("--list"), r"\Ainstalled +a-style-guide\nnot installed +b-style-guide\ninstalled +the hook")
+        self.change()
+        self.assertRegex(self.to_project("--list"), r"outdated +a-style-guide")
+        self.write(self.copies / "a-style-guide/SKILL.md", "Ours\n")
+        self.assertRegex(self.to_project("--list"), r"edited +a-style-guide")
+        self.git(self.repo, "mv", "a-style-guide", "z-style-guide")
+        self.commit(self.repo)
+        self.assertRegex(self.to_project("--list"), r"gone +a-style-guide")
+
+    def test_remove_takes_only_what_was_named(self):
+        self.to_project("--hook", "a-style-guide", "b-style-guide")
+        self.change()  # an outdated copy can go too
+        self.assertIn("removed   a-style-guide", self.to_project("--remove", "a-style-guide"))
+        self.assertFalse((self.copies / "a-style-guide").exists())
+        self.assertTrue((self.copies / "b-style-guide/SKILL.md").is_file() and self.settings.is_file())
+
+    def test_remove_a_skill_the_repository_no_longer_has(self):
+        self.to_project("a-style-guide")
+        self.git(self.repo, "mv", "a-style-guide", "z-style-guide")
+        self.commit(self.repo)
+        self.to_project("--remove", "a-style-guide")
+        self.assertEqual(self.everything(), {})
+
+    def test_uninstall_leaves_the_project_as_it_was(self):
+        self.write(self.project / "app.py", "x\n")
+        before = self.everything()
+        self.to_project("--hook", "a-style-guide", "b-style-guide")
+        self.assertIn("removed   the hook", self.to_project("--uninstall"))
+        self.assertEqual(self.everything(), before)
+        self.assertFalse((self.project / ".claude").exists())
+        self.assertIn("Nothing to remove", self.to_project("--uninstall"))
+
+    def test_uninstall_keeps_what_is_not_ours(self):
+        mine = '{"permissions": {"allow": ["Bash(ls)"]}}'
+        self.write(self.settings, mine)
+        self.write(self.copies / "own/SKILL.md", "theirs")
+        self.to_project("--hook", "a-style-guide")
+        self.to_project("--uninstall")
+        self.assertEqual(self.files(), ["own/SKILL.md"])
+        self.assertEqual("".join(self.settings.read_text().split()), "".join(mine.split()))
+
+    def test_refuses_and_then_removes_nothing(self):
+        self.to_project("--hook", "a-style-guide", "b-style-guide")
+        self.write(self.copies / "own/SKILL.md", "theirs")
+        self.refuses("NOT OURS", "--remove", "b-style-guide", "own")
+        self.refuses("MISSING", "--remove", "b-style-guide", "c-style-guide")
+        self.refuses("not a skill name", "--remove", "../skills")
+        self.refuses("name the skills", "--remove")
+        self.refuses("use one of", "--remove", "--check", "a-style-guide")
+        self.refuses("take no skill names", "--uninstall", "a-style-guide")
+        self.refuses("--hook only", "--uninstall", "--hook")
+        text = self.settings.read_text()
+        self.write(self.settings, "{ // comment, with require_guides.py\n}")
+        self.refuses("neither was anything else", "--uninstall")
+        self.write(self.settings, text)
+        self.write(self.copies / "a-style-guide/SKILL.md", "Ours\n")
+        self.refuses("EDITED    a-style-guide", "--remove", "a-style-guide", "b-style-guide")
+        self.refuses("EDITED    a-style-guide", "--uninstall")
+        self.to_project("--remove", "b-style-guide")
+        shutil.rmtree(self.copies / "a-style-guide")
+        self.write(self.project / ".claude/hooks/require_guides.py", "mine\n")
+        self.refuses("EDITED    the hook", "--uninstall")
+
+
 class TestNotes(Base):
     def test_check_without_copies_is_not_a_pass(self):
         self.to_project("--check", code=2)
