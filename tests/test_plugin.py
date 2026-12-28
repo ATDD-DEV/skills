@@ -30,6 +30,17 @@ class TestPlugin(unittest.TestCase):
                 frontmatter = path.read_text(encoding="utf-8").split("\n---\n")[0]
                 self.assertIn(f"\nlicense: MIT, {owner}", frontmatter)
 
+    def test_a_guide_with_scripts_says_what_it_needs_and_how_to_go_on_without_it(self):
+        readme = (REPO / "README.md").read_text(encoding="utf-8")
+        for guide in sorted(REPO.glob("*-style-guide")):
+            needs = re.search(rf"^\| \[`{guide.name}`\].*\| (.+?) \|$", readme, re.M)[1]
+            text = "".join(p.read_text(encoding="utf-8") for p in (guide / "SKILL.md", *guide.glob("references/**/*.md")))
+            for suffix, program in ((".sh", "Bash"), (".py", "Python")):
+                if any((guide / "scripts").glob(f"*{suffix}")):
+                    with self.subTest(guide.name, program=program):
+                        self.assertIn(program, needs)
+                        self.assertRegex(text, rf"(?i)without {program}")
+
     def test_the_changelog_is_about_the_version_of_the_plugin(self):
         version = json.loads((REPO / "plugin/.claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"]
         newest = re.search(r"^## (\S+)", (REPO / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)[1]

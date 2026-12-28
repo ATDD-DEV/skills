@@ -95,12 +95,31 @@ Default: **tag on `main`**. Use **release branches** only when an old version mu
 3. **Prepare it in a request:** the version in its one place, and `Unreleased` renamed in the changelog. Merge it.
 4. **Check,** on an up-to-date `main`:
    `bash <skill-dir>/scripts/release_check.sh 1.5.0 --in <version file>` (read-only: number, tags, tree, changelog).
-   Then the project's tests.
+   Then the project's tests. If `bash` is missing or fails to start: "Checking without Bash" below.
 5. **Tag** the merged commit and push only the tag: `git push origin v1.5.0`. Hooks that protect `main` allow this.
 6. **Build from the tag, deploy, and ask the running system for its version.** Not done until it answers `1.5.0`.
 7. **Release notes** go where the users look.
 
 **Before a deploy that changes data:** a fresh backup, and a way back that someone has tried.
+
+### Checking without Bash
+
+On Windows, `bash` in PowerShell is often the one of WSL. Git Bash is usually there too; call it by its path:
+`& "C:\Program Files\Git\bin\bash.exe" <skill-dir>/scripts/release_check.sh 1.5.0 --in <version file>`
+
+No Bash at all: these show what the script looks at, in any shell. Stop at the first one that is not as it should be.
+
+```bash
+git fetch origin
+git tag --list --sort=-v:refname              # 1.5.0 is not there, and comes right after the newest of its line
+git ls-remote --tags origin v1.5.0            # prints nothing: nobody else has used the number
+git status --short                            # prints nothing
+git branch -r --contains HEAD                 # prints a branch, unless this is a release branch before its first push
+```
+
+Then read the files: the version file has exactly `1.5.0`, the changelog has an entry for it with at least one change, nothing
+is left under `Unreleased`, and an entry with breaking changes has the number that "Which number" asks for. Say that you
+checked it by hand.
 
 ## Fixing something already released
 

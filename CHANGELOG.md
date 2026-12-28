@@ -16,7 +16,8 @@ The automatic tests run on Linux, macOS and Windows (#32). They don't try the co
 - Plugin `atdd-skills`, with six commands: `setup`, `add_style`, `remove_style`, `list_style`, `update` and `uninstall`. None of
   them needs Python or commits anything (#29).
 - Seven style guides: `django`, `security`, `issue-report`, `task-workflow`, `changelog`, `release-version` and `project-docs`,
-  each with `-style-guide` after its name. Some of them run scripts that need Bash or Python (#31).
+  each with `-style-guide` after its name. Some run scripts that need Bash or Python. The README and the commands say which,
+  and without them Claude does the script's checks by hand (#31).
 - A hook in the project that makes Claude load a guide before the first change it covers. It needs Python 3.9 or later. Without
   it, Claude gets a reminder instead. `security-style-guide` only has the reminder (#33).
 

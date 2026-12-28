@@ -175,6 +175,31 @@ says so; call ours from it, or use `--force` (keeps a `.bak`).
 Per repository, on the code host: allow merge commits only, delete branches on merge, and protect `main` if the plan
 allows it (the adapter says where). Protection on the server is the real lock; the hooks cover one clone.
 
+## Without Bash
+
+On Windows, `bash` in PowerShell is often the one of WSL. Git Bash is usually there too; call it by its path:
+`& "C:\Program Files\Git\bin\bash.exe" <skill-dir>/scripts/triage.sh .`
+
+No Bash at all: these print what `triage.sh` looks at, in any shell. Put the default branch's name for `main`.
+
+```bash
+git status                                                  # branch, changes, a merge or rebase in progress
+git rev-list --left-right --count main...origin/main        # local main: commits ahead, commits behind
+git for-each-ref --no-merged=origin/main --format="%(refname:short), %(committerdate:relative): %(subject)" refs/heads
+git branch --merged origin/main                             # these can be deleted, except main
+git stash list
+git rev-parse --git-path hooks                              # the hooks folder
+```
+
+The tracker is in the project's `CLAUDE.md` or `AGENTS.md`. The hooks are installed if `reference-transaction` in the hooks
+folder has the text `dz-protect-main` in it.
+
+**Installing the hooks:** Git runs them with a shell of its own, so they work without Bash. They need Git 2.28 or later. If the
+hooks folder has a `reference-transaction` or `pre-push` without `dz-protect-main` in it, stop and say so: it is somebody
+else's. Otherwise copy those two files from `<skill-dir>/assets/hooks/` into the hooks folder, unchanged. On Linux and macOS,
+also run `chmod +x` on both. Delete a `pre-commit` or `pre-merge-commit` that has `dz-protect-main` in it: an older version put
+it there.
+
 ## What Git does not merge or switch
 
 - **Ordered migrations:** two branches that each add "the next" schema migration merge without a conflict and still
