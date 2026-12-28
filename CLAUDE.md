@@ -1,5 +1,12 @@
 # ATDD-DEV skills
 
+## Changing `main`
+
+- **`main` changes only through a pull request,** however small the change is: every `/atdd-skills` command follows what is on
+  `main`, so a mistake there reaches everyone at once. Make a branch from `origin/main`, push that, and open a pull request.
+- Merge a pull request only when the user says so.
+- The GitHub ruleset in `.github/rulesets/main.json` refuses everything else. Never switch it off or go around it.
+
 ## Versioning
 
 - Scheme: semver, tags `vX.Y.Z`. Between releases, `main` has the next version with `-dev`.
