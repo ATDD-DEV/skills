@@ -65,6 +65,8 @@ python3 -m unittest discover -s <skill>/tests
 python3 -m unittest discover -s tests            # after changing the hook, the plugin or SETUP.md
 ```
 
+Every pull request also runs all the tests on macOS.
+
 ## License
 
 [MIT](LICENSE). You may use, copy and change the guides, also in projects for clients, if you keep the license notice. Each

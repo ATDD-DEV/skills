@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Tested on Linux only so far. Windows and macOS are not tested yet (#32).
+Tested on Linux, and the automatic tests also pass on macOS. Windows is not tested yet (#32).
 
 ### Breaking changes
 
