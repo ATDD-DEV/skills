@@ -17,7 +17,7 @@ class Base(unittest.TestCase):
         self.env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "HOME": str(self.tmp / "home"), "USERPROFILE": str(self.tmp / "home"),
                     "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
                     "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
-        self.env.pop("CLAUDE_SKILLS_DIR", None)
+        self.env.pop("CLAUDE_CONFIG_DIR", None)
         self.home = self.tmp / "home/.claude/skills"
         self.repo, self.project = self.tmp / "skills repo", self.tmp / "my project"
         for d in (self.repo, self.project):
@@ -61,24 +61,12 @@ class Base(unittest.TestCase):
         return sorted(str(p.relative_to(self.copies)) for p in self.copies.rglob("*") if p.is_file())
 
 
-class TestLinks(Base):
-    def test_links_every_skill_and_nothing_else(self):
-        self.write(self.repo / "tests/test_install.py", "")
-        self.run_it()
-        self.assertEqual(sorted(p.name for p in self.home.iterdir()), ["a-style-guide", "b-style-guide"])
-        self.assertIn("relinked", self.run_it())
-
-    def test_real_folder_needs_force(self):
-        self.write(self.home / "a-style-guide/SKILL.md", "mine")
-        self.assertIn("SKIPPED", self.run_it())
-        self.run_it("--force")
-        self.assertTrue((self.home / "a-style-guide").is_symlink())
-        self.assertEqual(len(list(self.home.glob("a-style-guide.bak-*"))), 1)
-
+class TestOnlyInProjects(Base):
     def test_wrong_options_do_nothing(self):
-        for args in (["--chek"], ["--check"], ["a-style-guide"], ["--project"], ["--project", ""]):
+        for args in ([], ["--force"], ["--chek"], ["--check"], ["a-style-guide"], ["--project"], ["--project", ""]):
             with self.subTest(args):
                 self.run_it(*args, code=2)
+        self.assertIn("--project DIR", self.run_it(code=2))
         self.assertFalse(self.home.exists())
 
 
@@ -195,7 +183,7 @@ class TestStops(Base):
         self.stops("no skill called", "c-style-guide")
         self.stops("not a skill name", "../a-style-guide")
         self.stops("Name the ones it needs: a-style-guide b-style-guide")
-        self.stops("does not work with --project", "--force", "a-style-guide")
+        self.stops("unknown option", "--force", "a-style-guide")
         (self.project / "sub").mkdir()
         (self.tmp / "plain").mkdir()
         for path, word in ((self.project / "sub", "top folder"), (self.tmp / "plain", "not a Git repository"),
@@ -281,10 +269,10 @@ class TestNotes(Base):
         self.assertIn("GONE      a-style-guide", self.to_project("--check", code=1))
         self.to_project(code=2)
 
-    def test_personal_version_that_differs(self):
-        self.run_it()
+    def test_personal_version_hides_the_copy(self):
         self.assertNotIn("instead", self.to_project("a-style-guide"))
-        self.write(self.repo / "a-style-guide/SKILL.md", "Draft\n")
+        self.home.mkdir(parents=True)
+        (self.home / "a-style-guide").symlink_to(self.repo / "a-style-guide")  # what older versions of the script made
         self.assertIn("on this computer Claude uses", self.to_project("--check"))
 
     def test_branch_other_than_main(self):
