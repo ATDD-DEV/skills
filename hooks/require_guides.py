@@ -3,28 +3,22 @@
 
 A project opts in with one line in its CLAUDE.md or AGENTS.md. Without the line, nothing happens:
 
-    - Style guides: django, task-workflow
+    - Style guides: django-style-guide, task-workflow-style-guide
 
 Then, once per session, the first action a guide covers is refused until Claude has loaded that guide. It makes Claude
 open the guide; it cannot make sure that every rule is followed.
 
-    python3 require_guides.py install DIR      put the hook in a project, for everyone who clones it
-    python3 require_guides.py uninstall DIR    take it out again
-    python3 require_guides.py uninstall        take out what older versions put in your own ~/.claude/settings.json
-
-Called without any argument, it is the hook, and reads the event on stdin.
+It reads the event on stdin. The project's .claude/settings.json runs it, with what is in settings.json next to this file.
 
 In a project (.claude/hooks/) this file is a copy from ATDD-DEV/skills. Don't edit it there: change it in that repository,
-then copy it again with its install.sh.
+then run /atdd-skills:update.
 """
 import fnmatch
 import json
 import os
 import re
 import shlex
-import shutil
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -48,18 +42,6 @@ HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n.*?\n[ \t]*\2[ \t]*(?=
 
 CONFIG = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 STATE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "claude-style-guides"
-EVENTS = {
-    "PreToolUse": "Edit|Write|NotebookEdit|Bash|PowerShell",
-    "PostToolUse": "Skill|Read",
-    "UserPromptExpansion": None,
-    "SessionStart": "startup|clear",
-}
-# What a project's settings run, on any computer: Python has another name on some, and a teammate may not have it at all.
-# Then nothing is refused, and one message at the start of the session says so. The text is for sh, or Git Bash on Windows.
-IN_PROJECT = ".claude/hooks/require_guides.py"
-SHARED = (f's="$CLAUDE_PROJECT_DIR/{IN_PROJECT}"; [ ! -f "$s" ] || for p in python3 python py; do '
-          '"$p" -I -c "import sys; sys.exit(sys.version_info < (3, 9))" >/dev/null 2>&1 && exec "$p" -I "$s"; done; ')
-OFF = """echo '{"systemMessage": "This project asks Claude to open its style guides, but the check is off: it needs Python 3.9 or later."}'"""
 
 
 # --- what the project asks for ---
@@ -258,79 +240,7 @@ def answer(event):
     return None
 
 
-# --- installing ---
-
-def is_ours(hook):
-    return any("require_guides.py" in str(part) for part in [hook.get("command", ""), *(hook.get("args") or [])])
-
-
-def entry_for(event):
-    return {"type": "command", "command": SHARED + (OFF if event == "SessionStart" else "exit 0"), "timeout": 15}
-
-
-def change_project(project, add):
-    if not (project / ".git").exists():
-        sys.exit(f"{project} is not the top folder of a Git project")
-    copy = project / IN_PROJECT
-    for path in (project / ".claude", copy.parent, project / ".claude/settings.json", copy):
-        if path.is_symlink():  # it would change a file outside the project, and mean nothing on a teammate's computer
-            sys.exit(f"{path} is a link; nothing was changed")
-    change_settings(add, project)
-    if add:
-        copy.parent.mkdir(parents=True, exist_ok=True)
-        if not copy.exists() or not copy.samefile(__file__):
-            copy.write_bytes(Path(__file__).read_bytes())
-        guides = guides_of(project)
-        if not guides:
-            print("note: CLAUDE.md names no guides yet, so nothing is enforced. Add a line such as: - Style guides: django, task-workflow")
-        for guide in guides:
-            if not in_folder(guide, project / ".claude/skills"):
-                print(f"note: {guide}{SUFFIX} is not in .claude/skills, so it is not enforced for a teammate who doesn't have it")
-    else:
-        copy.unlink(missing_ok=True)
-
-
-def change_settings(add, project=None):
-    path = ((project / ".claude" if project else CONFIG) / "settings.json").resolve()
-    text = path.read_text(encoding="utf-8") if path.exists() else "{}"
-    try:
-        settings = json.loads(text)
-        hooks = settings.get("hooks") or {}
-        kept = {event: [g for g in ({**group, "hooks": [h for h in group["hooks"] if not is_ours(h)]} for group in groups) if g["hooks"]]
-                for event, groups in hooks.items()}
-    except (ValueError, AttributeError, KeyError, TypeError) as error:
-        sys.exit(f"{path} is not in a form this script understands ({error!r}); nothing was changed")
-    if add:
-        for event, matcher in EVENTS.items():
-            kept.setdefault(event, []).append({**({"matcher": matcher} if matcher else {}), "hooks": [entry_for(event)]})
-    settings["hooks"] = {event: groups for event, groups in kept.items() if groups}
-    if not settings["hooks"]:
-        del settings["hooks"]
-    if settings == json.loads(text):
-        return print(f"nothing to change in {path}")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists() and not project:  # a project has its Git history
-        backup = path.with_name(f"{path.name}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
-        shutil.copy2(path, backup)
-        print(f"backup: {backup}")
-    handle, new = tempfile.mkstemp(dir=path.parent, prefix=".settings-")
-    with os.fdopen(handle, "w", encoding="utf-8") as f:
-        f.write(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
-    os.chmod(new, path.stat().st_mode & 0o777 if path.exists() else 0o644 if project else 0o600)
-    os.replace(new, path)
-    print(f"{'added to' if add else 'removed from'} {path}. It applies to new Claude Code sessions.")
-
-
 if __name__ == "__main__":
-    if sys.argv[1:2] in (["install"], ["uninstall"]) and len(sys.argv) == 3:
-        change_project(Path(sys.argv[2]).resolve(), sys.argv[1] == "install")
-    elif sys.argv[1:] == ["install"]:
-        sys.exit("name the project to install into: require_guides.py install DIR")
-    elif sys.argv[1:] == ["uninstall"]:
-        change_settings(False)
-    elif sys.argv[1:]:
-        sys.exit(__doc__)
-    else:
-        reply = answer(json.load(sys.stdin))
-        if reply:
-            print(json.dumps(reply))
+    reply = answer(json.load(sys.stdin))
+    if reply:
+        print(json.dumps(reply))

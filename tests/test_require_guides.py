@@ -16,7 +16,7 @@ class Base(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name).resolve()
-        home = str(self.tmp / "home")  # Python on Windows reads USERPROFILE, not HOME: without it, "install" changes your own settings
+        home = str(self.tmp / "home")  # Python on Windows reads USERPROFILE, not HOME
         self.env = {**{k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "CLAUDE_", "XDG_"))}, "HOME": home, "USERPROFILE": home}
         self.claude = self.tmp / "home/.claude"
         for guide in ("django", "task-workflow", "changelog", "release-version"):
@@ -206,41 +206,6 @@ class TestCommands(Base):
             self.assertEqual(self.refused("Bash", command, cwd=other), guides, command)
 
 
-class TestPersonalSettings(Base):
-    """The hook goes into projects only. Older versions put it in your own settings; uninstall takes it out of there."""
-
-    def run_it(self, word, code=0):
-        out = subprocess.run([sys.executable, str(HOOK), word], capture_output=True, text=True, env=self.env)
-        self.assertEqual(out.returncode, code, out.stdout + out.stderr)
-        return out.stdout + out.stderr
-
-    def test_install_needs_a_project(self):
-        self.assertIn("name the project", self.run_it("install", code=1))
-        self.assertFalse((self.claude / "settings.json").exists())
-        self.run_it("remove", code=1)
-
-    def test_uninstall_takes_out_older_entries_and_leaves_the_rest_alone(self):
-        settings = self.claude / "settings.json"
-        mine = {"model": "é", "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "mine.sh"}]}]}}
-        script = "/old/clone/hooks/require_guides.py"
-        for args in ([script], ["-I", "-c", "import runpy", script]):
-            with self.subTest(args):
-                old = {"hooks": [{"type": "command", "command": "python3", "args": args, "timeout": 15}]}
-                hooks = {"PreToolUse": [*mine["hooks"]["PreToolUse"], old], "SessionStart": [old]}
-                settings.write_text(json.dumps({**mine, "hooks": hooks}), encoding="utf-8")
-                settings.chmod(0o600)
-                self.assertIn("backup", self.run_it("uninstall"))
-                self.assertEqual(json.loads(settings.read_text(encoding="utf-8")), mine)
-                self.assertEqual(settings.stat().st_mode & 0o777, 0o600)
-        self.assertIn("nothing to change", self.run_it("uninstall"))
-
-    def test_settings_it_cannot_read_stay_as_they_are(self):
-        settings = self.claude / "settings.json"
-        settings.write_text("{ // comment\n}")
-        self.assertIn("nothing was changed", self.run_it("uninstall", code=1))
-        self.assertEqual(settings.read_text(), "{ // comment\n}")
-
-
 @unittest.skipIf(os.name == "nt", "builds a PATH out of links")
 class TestInProject(Base):
     """What a teammate gets: a clone, an empty home folder, and whatever Python their computer has."""
@@ -248,18 +213,14 @@ class TestInProject(Base):
     def setUp(self):
         super().setUp()
         self.write(self.project / ".claude/skills/task-workflow-style-guide/SKILL.md", "x")
-        self.out = self.run_it("install", self.project)
+        for name, place in (("require_guides.py", ".claude/hooks/require_guides.py"), ("settings.json", ".claude/settings.json")):
+            self.write(self.project / place, (HOOK.parent / name).read_text(encoding="utf-8"))
         shutil.rmtree(self.tmp / "home")
         self.clone = self.tmp / "a teammate's clone"
         git = lambda *args: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=self.project, env=self.env, check=True, capture_output=True)
         git("add", "-A")
         git("commit", "-qm", "x")
         git("clone", "-q", ".", str(self.clone))
-
-    def run_it(self, *args):
-        out = subprocess.run([sys.executable, str(HOOK), *map(str, args)], capture_output=True, text=True, env=self.env)
-        self.assertEqual(out.returncode, 0, out.stderr)
-        return out.stdout
 
     def path_with(self, *pythons):
         folder = self.tmp / "-".join(["bin", *pythons])
@@ -270,7 +231,8 @@ class TestInProject(Base):
 
     def fire(self, event="PreToolUse", path=None, cwd=None, **fields):
         """Run the clone's own settings, as Claude Code does."""
-        command = json.loads((self.clone / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"][event][0]["hooks"][0]["command"]
+        hooks = json.loads((self.clone / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"][event][0]["hooks"]
+        command = hooks[-1]["command"]  # at the start of a session, the first one is the reminder
         data = {"hook_event_name": event, "session_id": "s", "cwd": str(cwd or self.clone), "tool_name": "Bash", "tool_input": {"command": "git commit -m x"}, **fields}
         env = {**self.env, "CLAUDE_PROJECT_DIR": str(self.clone), **({"PATH": path} if path else {})}
         out = subprocess.run(["/bin/sh", "-c", command], input=json.dumps(data), capture_output=True, text=True, env=env, cwd=cwd or self.clone)
@@ -301,11 +263,10 @@ class TestInProject(Base):
             self.write(Path(path) / "python3", f"#!/bin/sh\n{body}\n").chmod(0o755)
             self.assertIn("deny", json.dumps(self.fire(path=path)))
 
-    def test_without_python_nothing_is_blocked_and_one_message_says_so(self):
+    def test_without_python_nothing_is_blocked(self):
         path = self.path_with()
-        self.assertEqual([self.fire(e, path=path) for e in ("PreToolUse", "PostToolUse", "UserPromptExpansion")], [{}, {}, {}])
-        self.assertIn("the check is off", self.fire("SessionStart", path=path, source="startup")["systemMessage"])
-        self.assertEqual(self.fire("SessionStart", source="startup"), {})
+        for event in ("PreToolUse", "PostToolUse", "UserPromptExpansion", "SessionStart"):
+            self.assertEqual(self.fire(event, path=path), {}, event)
 
     def test_a_branch_without_the_script_blocks_nothing(self):
         (self.clone / ".claude/hooks/require_guides.py").unlink()
@@ -317,39 +278,24 @@ class TestInProject(Base):
                 self.write(folder / f"{module}.py", "raise SystemExit('planted module ran')")
         self.assertIn("deny", json.dumps(self.fire()))
 
-    def test_links_are_refused_and_nothing_outside_is_touched(self):
-        for number, link in enumerate((".claude", ".claude/hooks", ".claude/settings.json", ".claude/hooks/require_guides.py")):
-            for target in ("folder", "file", "nothing"):
-                with self.subTest(link=link, target=target):
-                    other = self.make(f"other-{number}-{target}", "- Style guides: a\n")
-                    outside = self.tmp / f"outside-{number}-{target}"
-                    if target == "folder":
-                        self.write(outside / "settings.json", "{}")
-                        self.write(outside / "require_guides.py", "mine")
-                    elif target == "file":
-                        self.write(outside, "{}")
-                    (other / link).parent.mkdir(parents=True, exist_ok=True)
-                    (other / link).symlink_to(outside)
-                    before = sorted((str(p), p.read_text()) for p in [outside, *outside.rglob("*")] if p.is_file())
-                    for word in ("install", "uninstall"):
-                        out = subprocess.run([sys.executable, str(HOOK), word, str(other)], capture_output=True, text=True, env=self.env)
-                        self.assertEqual((out.returncode, "is a link" in out.stderr), (1, True), out.stderr)
-                    self.assertEqual(sorted((str(p), p.read_text()) for p in [outside, *outside.rglob("*")] if p.is_file()), before)
-                    self.assertTrue((other / link).is_symlink())
-                    self.assertEqual(outside.exists(), target != "nothing")
 
-    def test_other_settings_stay_and_uninstall_takes_out_only_ours(self):
-        other = self.make("other", "# Nothing\n")
-        mine = {"permissions": {"allow": ["Bash(ls)"]}, "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "mine.sh"}]}]}}
-        settings = self.write(other / ".claude/settings.json", json.dumps(mine))
-        self.assertIn("names no guides yet", self.run_it("install", other))
-        self.run_it("install", other)
-        now = json.loads(settings.read_text())
-        self.assertEqual((now["permissions"], now["hooks"]["Stop"], len(now["hooks"]["PreToolUse"])), (mine["permissions"], mine["hooks"]["Stop"], 1))
-        self.run_it("uninstall", other)
-        self.assertEqual(json.loads(settings.read_text()), mine)
-        self.assertEqual([p.name for p in (other / ".claude").rglob("*") if p.is_file()], ["settings.json"])
-        self.assertIn("django-style-guide is not in .claude/skills", self.out)
+class TestSettings(unittest.TestCase):
+    """What a project's settings get. They must do no harm on a computer without Python, or on Windows without Git Bash."""
+
+    def setUp(self):
+        self.events = json.loads((HOOK.parent / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        self.hooks = [hook for groups in self.events.values() for group in groups for hook in group["hooks"]]
+
+    def test_a_hook_that_cannot_run_never_blocks(self):
+        """On Windows without Git Bash, Claude Code runs these in PowerShell, where they fail. Without this it blocks every edit."""
+        self.assertEqual([hook.get("onFailure") for hook in self.hooks], ["continue"] * len(self.hooks))
+
+    def test_every_hook_can_be_found_again_to_remove_it(self):
+        self.assertTrue(all("require_guides.py" in hook["command"] for hook in self.hooks))
+
+    def test_the_reminder_is_plain_text_for_any_shell(self):
+        reminder = self.events["SessionStart"][0]["hooks"][0]["command"]
+        self.assertRegex(reminder, r"^echo '[^'$`\\\\]+'$")
 
 
 if __name__ == "__main__":
