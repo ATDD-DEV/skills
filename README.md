@@ -14,13 +14,13 @@ This project teaches Claude Code to follow good practices when it develops softw
 
 ## Install in a project
 
-Add the commands to your Claude Code once:
+The skills are installed with a Claude Code plugin. Add it once:
 
 ```text
 /plugin install atdd-skills --marketplace https://github.com/ATDD-DEV/skills.git
 ```
 
-Then open Claude Code in a project's top folder and use them there:
+Then open Claude Code in a project's top folder and use its commands:
 
 | Command | What it does |
 |---|---|
@@ -36,19 +36,13 @@ No command commits anything: you review the changes first. You need access to th
 The plugin holds only these commands. The guides are copied into the project, so everyone who clones it has the same version,
 without the plugin and without access to this repository.
 
-If you don't want the plugin, paste this instead:
-
-```text
-Clone https://github.com/ATDD-DEV/skills into a temporary folder and follow its SETUP.md to install the skills in this project.
-```
-
-[SETUP.md](SETUP.md) has the steps Claude follows, how to install by hand, how to make Claude open the guides, and how to
-remove an older install.
+[SETUP.md](SETUP.md) has the steps behind each command, how the hook makes Claude open the guides, and how to remove an older
+install.
 
 ## Add or change a skill
 
 Create `<name>/SKILL.md` with `name:` (the same as the folder) and `description:` in its frontmatter, and commit it:
-`install.sh` copies committed versions only. To try it, copy it into a project.
+the commands copy committed versions only. To try it, copy it into a project.
 
 After changing a skill's scripts, run its tests:
 

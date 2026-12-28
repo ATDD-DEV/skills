@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Copy skills into a project's .claude/skills, to commit there, or take them out again. A teammate gets them with the clone.
+# The plugin's commands run this script, with the steps in SETUP.md.
 # It only installs into a project, never into ~/.claude: a personal skill hides the project's one with the same name.
 #
 #   ./install.sh --project DIR SKILL...      Copy these skills, or bring their copies up to date.

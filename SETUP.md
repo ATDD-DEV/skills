@@ -1,16 +1,15 @@
 # Set up the skills in a project
 
-To let Claude do it, use the commands or the prompt in the [README](README.md#install-in-a-project). To do it yourself, go to
-[Do it yourself](#do-it-yourself).
+Use the commands in the [README](README.md#install-in-a-project). This page has the steps that Claude follows for each one.
 
 ## Steps for Claude
 
-Someone asked you to do one of the jobs below in their project. If they only asked to install or update the skills, that is
-"Set up a project". Do "Before you start", that one job, then "Finish". The rest of this page is background.
+Someone ran a command that sent you to one of the jobs below. Do "Before you start", that one job, then "Finish". The rest of
+this page is background.
 
 "The clone" is the copy of this repository that you are reading. "The script" is the clone's `install.sh`: always give it
-`--project` with the project's top folder. Always call a guide by its full name,
-such as `django-style-guide`, never only `django`.
+`--project` with the project's top folder. Always call a guide by its full name, such as
+`django-style-guide`, never only `django`.
 
 In every job:
 
@@ -88,56 +87,20 @@ by its full name. If the line has short names, such as `django`, replace them. I
    review and commit it, then restart Claude Code.
 3. Delete the clone if you made it for this.
 
-## Do it yourself
+## Good to know
 
-Clone this repository once, anywhere outside your projects:
-
-```bash
-git clone https://github.com/ATDD-DEV/skills.git ~/atdd-skills
-cd ~/atdd-skills
-```
-
-Copy the skills a project needs into its `.claude/skills` folder, then commit them there:
-
-```bash
-./install.sh --project ~/my-project task-workflow-style-guide django-style-guide
-./install.sh --project ~/my-project --check     # is any copy behind, edited or missing? changes nothing
-./install.sh --project ~/my-project             # bring the copies up to date
-./install.sh --project ~/my-project --list      # every skill there is, and which ones the project has
-./install.sh --project ~/my-project --remove django-style-guide
-./install.sh --project ~/my-project --uninstall # delete every copy, and the hook with its settings
-```
-
-Run `git pull` in the clone first. The script never commits, and stops without changing anything when a copy was edited in
-the project, is newer than your clone, or would be ignored by the project's `.gitignore`. The project doesn't need the clone
-afterwards: only the person who updates the copies does.
-
-After you remove a skill, take its name out of the `Style guides` line in `CLAUDE.md` too.
-
-- **Everyone who can read the project can read the copies**, clients included.
-- **Change a skill here, not in the project.** Then update the copies, through a pull request in each project.
+- **Everyone who can read the project can read the guides**, clients included.
+- **Change a guide here, not in the project.** Then run `/atdd-skills:update` in each project that uses it.
 - **A skill in `~/.claude/skills` hides the project's copy** with the same name, so you would follow other rules than your
-  team. The script says when you have one. [Remove it](#remove-an-install-on-your-computer).
+  team. The commands say when you have one. [Remove it](#remove-an-install-on-your-computer).
 - If the project formats or lints every file, leave out `.claude/skills`: a reformatted copy counts as edited.
 
-## Make Claude open the guides
+## How Claude is made to open the guides
 
-Claude decides by itself when to load a skill, and sometimes doesn't. Say in the project's `CLAUDE.md` or `AGENTS.md` which
-ones apply. This line is often enough:
-
-```markdown
-- Style guides: django-style-guide, task-workflow-style-guide
-```
-
-To make sure Claude opens them, put the hook in the project. Everyone who clones it then has it, with nothing to install:
-
-```bash
-./install.sh --project ~/my-project --hook task-workflow-style-guide django-style-guide
-```
-
-That adds two files next to the copied skills, `.claude/hooks/require_guides.py` and `.claude/settings.json`. The first edit,
-commit or pull request that a guide covers is refused until Claude has loaded the guide, once per session. Later,
-`--project` updates the hook with the skills, and `--check` compares it.
+Claude decides by itself when to load a skill, and sometimes doesn't. So `/atdd-skills:setup` also adds a hook to the project:
+`.claude/hooks/require_guides.py` and `.claude/settings.json`. It reads the
+[line that names the guides](#the-line-that-names-the-guides). The first edit, commit or pull request that a guide covers is
+refused until Claude has loaded the guide, once per session.
 
 - It makes Claude open the guide. It can't make sure that every rule is followed.
 - **Start Claude Code in the project's top folder.** It doesn't read a project's settings from a folder above or below it.
@@ -147,8 +110,8 @@ commit or pull request that a guide covers is refused until Claude has loaded th
 
 ## Remove an install on your computer
 
-Before 28 December 2026, `install.sh` could also link the skills into `~/.claude/skills`, and the hook could go into your own
-settings. First copy the skills into each project that needs them. Then, in the clone you installed from:
+Before 28 December 2026, the skills could also be linked into `~/.claude/skills`, and the hook could go into your own
+settings. First run `/atdd-skills:setup` in each project that needs them. Then, in the clone you installed from:
 
 ```bash
 find ~/.claude/skills -maxdepth 1 -type l -lname "$PWD/*" -print -delete    # only links into this clone
@@ -162,8 +125,9 @@ Restart Claude Code afterwards.
 If you have the older `dz-django-style-guide` or `dz-git-workflow` skills, remove them from
 `~/.claude/skills` first. They cover the same work, so Claude could load either copy.
 
-`task-to-merge-style-guide` is now called `task-workflow-style-guide`. In a project that has a copy, delete
-`.claude/skills/task-to-merge-style-guide`, run `./install.sh --project DIR task-workflow-style-guide`, and use the new name
-in its `CLAUDE.md`. Until then the hook accepts the old name.
+`task-to-merge-style-guide` is now called `task-workflow-style-guide`. In a project that has a copy, run
+`/atdd-skills:remove_style task-to-merge-style-guide`, then `/atdd-skills:add_style task-workflow-style-guide`. Until then the
+hook accepts the old name.
 
-`flutter-style-guide` is off `main` for now. In a project that has a copy, delete `.claude/skills/flutter-style-guide`.
+`flutter-style-guide` is off `main` for now. In a project that has a copy, run
+`/atdd-skills:remove_style flutter-style-guide`.
