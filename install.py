@@ -21,6 +21,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent
@@ -54,11 +55,18 @@ def git(folder, *args, **options):
 
 # --- comparing a copy with the guide it came from ---
 
-def files_of(folder, skip=()):
-    """The files that belong to a guide, as paths inside its folder."""
-    paths = (path.relative_to(folder) for path in folder.rglob("*") if not path.is_dir())
-    return [path for path in paths
-            if path.parts[0] not in skip and "__pycache__" not in path.parts and path.name not in (RECORD, ".DS_Store")]
+def files_here(name):
+    """The files of a guide in this clone that a project gets, as paths inside its folder. Only files that Git knows:
+    anything else that lies there, such as a .env, must not end up in a project."""
+    tracked = git(REPO, "ls-files", "-z", "--", name).stdout.split("\0")
+    paths = [Path(path).relative_to(name) for path in tracked if path and (REPO / path).is_file()]
+    return [path for path in paths if path.parts[0] not in NOT_COPIED]
+
+
+def files_in(copy):
+    """The files of a copy in a project, as paths inside its folder. Also the ones that somebody added."""
+    paths = [path.relative_to(copy) for path in copy.rglob("*") if not path.is_dir()]
+    return [path for path in paths if "__pycache__" not in path.parts and path.name not in (RECORD, ".DS_Store")]
 
 
 def git_hash(data):
@@ -70,9 +78,9 @@ def file_hash(path):
     return git_hash(path.read_bytes().replace(b"\r", b""))
 
 
-def folder_hash(folder, skip=()):
-    """One hash for the names and contents of all files in a folder."""
-    hashes = {f"./{path.as_posix()}".encode(): file_hash(folder / path).encode() for path in files_of(folder, skip)}
+def folder_hash(folder, files):
+    """One hash for the names and contents of these files."""
+    hashes = {f"./{path.as_posix()}".encode(): file_hash(folder / path).encode() for path in files}
     return git_hash(b"".join(b"%s %s\n" % (name, hashes[name]) for name in sorted(hashes)))
 
 
@@ -84,7 +92,7 @@ def recorded_hash(copy):
 
 
 def guides_here():
-    return sorted(path.parent.name for path in REPO.glob("*/SKILL.md"))
+    return sorted(path.split("/")[0] for path in git(REPO, "ls-files", "--", ":(glob)*/SKILL.md").stdout.splitlines())
 
 
 def guides_in(project):
@@ -98,8 +106,8 @@ def guide_state(project, name):
         return MISSING
     if copy.is_symlink() or not (copy / RECORD).is_file():
         return NOT_OURS
-    now = folder_hash(copy)
-    if name in guides_here() and now == folder_hash(REPO / name, skip=NOT_COPIED):
+    now = folder_hash(copy, files_in(copy))
+    if name in guides_here() and now == folder_hash(REPO / name, files_here(name)):
         return INSTALLED
     if now != recorded_hash(copy):
         return EDITED
@@ -151,18 +159,21 @@ def copy_guides(project, names, with_hook):
 
 def copy_guide(project, name):
     skills = project / ".claude/skills"
-    new, copy = skills / f".{name}.new", skills / name
-    shutil.rmtree(new, ignore_errors=True)
-    for path in files_of(REPO / name, skip=NOT_COPIED):
-        (new / path).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(REPO / name / path, new / path)
-    commit = git(REPO, "log", "-1", "--format=%H", "--", name).stdout.strip()
-    (new / RECORD).write_text(
-        "Copied from ATDD-DEV/skills. Don't edit these files here: change the guide there, then run /atdd-skills:update.\n"
-        f"commit: {commit}\ncontent: {folder_hash(new)}\n", encoding="utf-8")
-    if copy.exists():
-        shutil.rmtree(copy)
-    new.rename(copy)
+    skills.mkdir(parents=True, exist_ok=True)
+    # Make the copy next to the old one, and swap them when it is complete. The new folder has a random name, so nothing in
+    # the project, such as a link to another place, can already be there.
+    with tempfile.TemporaryDirectory(dir=skills, prefix=".new-") as temporary:
+        new, copy = Path(temporary) / name, skills / name
+        for path in files_here(name):
+            (new / path).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(REPO / name / path, new / path)
+        commit = git(REPO, "log", "-1", "--format=%H", "--", name).stdout.strip()
+        (new / RECORD).write_text(
+            "Copied from ATDD-DEV/skills. Don't edit these files here: change the guide there, then run /atdd-skills:update.\n"
+            f"commit: {commit}\ncontent: {folder_hash(new, files_in(new))}\n", encoding="utf-8")
+        if copy.exists():
+            shutil.rmtree(copy)
+        new.rename(copy)
 
 
 def update(project):
@@ -215,7 +226,7 @@ def check_hook(project):
 
 def stop_if_ignored(project, names, with_hook):
     """Files that the project's Git ignores would never reach the team."""
-    files = [f".claude/skills/{name}/{path.as_posix()}" for name in names for path in [Path(RECORD), *files_of(REPO / name, skip=NOT_COPIED)]]
+    files = [f".claude/skills/{name}/{path.as_posix()}" for name in names for path in [Path(RECORD), *files_here(name)]]
     if with_hook:
         files += [HOOK, SETTINGS]
     ignored = git(project, "check-ignore", "--stdin", input="\n".join(files)).stdout.splitlines()

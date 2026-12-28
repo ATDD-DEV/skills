@@ -42,7 +42,7 @@ install.
 ## Add or change a skill
 
 Create `<name>/SKILL.md` with `name:` (the same as the folder) and `description:` in its frontmatter. To try it before you push,
-run `python3 install.py add PROJECT <name>` in your clone. The plugin's commands run the same script.
+commit it and run `python3 install.py add PROJECT <name>` in your clone. The plugin's commands run the same script.
 
 After changing a skill's scripts, run its tests:
 

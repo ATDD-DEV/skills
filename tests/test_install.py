@@ -278,6 +278,21 @@ class TestStops(Base):
         self.stops("is a link", "add", "a-style-guide")
         self.assertEqual(list((self.tmp / "elsewhere").iterdir()), [])
 
+    def test_a_link_in_the_project_does_not_lead_the_copy_outside(self):
+        outside = self.write(self.tmp / "outside/SKILL.md", "mine").parent
+        self.copies.mkdir(parents=True)
+        (self.copies / ".a-style-guide.new").symlink_to(outside)
+        self.run_it("add", "a-style-guide")
+        self.assertEqual([(p.name, p.read_text()) for p in outside.iterdir()], [("SKILL.md", "mine")])
+        self.assertFalse((self.copies / "a-style-guide").is_symlink())
+
+    def test_a_file_that_is_not_in_git_is_not_copied(self):
+        self.write(self.repo / "a-style-guide/.env", "SECRET=1\n")
+        self.write(self.repo / "draft-style-guide/SKILL.md", "x\n")
+        self.run_it("add", "a-style-guide")
+        self.assertFalse((self.copies / "a-style-guide/.env").exists())
+        self.assertEqual(self.states(), {"a-style-guide": "installed", "b-style-guide": "not installed", "the hook": "not installed"})
+
     def test_a_personal_copy_is_reported(self):
         self.assertNotIn("instead", self.run_it("add", "a-style-guide"))
         self.write(self.home / "a-style-guide/SKILL.md", "x")
