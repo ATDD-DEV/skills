@@ -161,9 +161,11 @@ Only for a guide that is not installed, or outdated.
    Do this before you copy anything. Claude Code protects `.claude`, so it may ask the person first. If you may not write this
    file, stop the whole job: nothing has changed yet. Tell them to run the command again and allow changes in `.claude` for
    this session.
-3. Copy the guide. Use this command, and don't copy files in another way: it takes only what belongs in a project.
+3. Copy the guide. Use these commands, and don't copy files in another way: they take only what belongs in a project. The
+   first one makes Git write every file again, also one that differs only in its line endings.
 
    ```bash
+   git -C CLONE read-tree HEAD
    git -C CLONE --work-tree=PROJECT/.claude/skills checkout HEAD -- GUIDE ":(exclude)GUIDE/evals" ":(exclude)GUIDE/tests"
    ```
 
@@ -205,6 +207,8 @@ by its full name. If the line has short names, such as `django`, replace them. I
 - **Change a guide here, not in the project.** Then run `/atdd-skills:update` in each project that uses it.
 - **A skill in `~/.claude/skills` hides the project's copy** with the same name, so you would follow other rules than your
   team. The commands say when you have one. [Remove it](#remove-an-install-on-your-computer).
+- **A guide with shell scripts has a `.gitattributes` file**, which keeps Linux line endings in it on every computer. Commit it
+  with the guide: Bash can't run the scripts with Windows line endings.
 - If the project formats or lints every file, leave out `.claude/skills`: a reformatted copy counts as edited.
 
 ## How Claude is made to open the guides
