@@ -174,14 +174,20 @@ class TestSteps(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.skills.iterdir()), [B])
 
     def test_the_hook(self):
-        copy, = commands("Copy the hook")
+        copy = commands("Copy the hook")
         (self.project / ".claude").mkdir()
-        self.run_step(copy)
+        for command in copy:
+            self.run_step(command)
         self.assertEqual((self.hook.read_text(), self.hook_state()), ("hook 1\n", "installed"))
-        self.write(self.clone / "hooks/require_guides.py", "hook 2\n")
+        # Git can take the old copy for the new one, and leave it, when both have the same size and time. On Windows that happened
+        # by chance (all in one second). With this setting Git looks at nothing else, so it happens every time, on every system.
+        self.env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.checkStat", GIT_CONFIG_VALUE_0="minimal")
+        for path in (self.hook, self.write(self.clone / "hooks/require_guides.py", "hook 2\n")):
+            os.utime(path, (1_700_000_000, 1_700_000_000))
         self.commit(self.clone)
         self.assertEqual(self.hook_state(), "outdated")
-        self.run_step(copy)
+        for command in copy:
+            self.run_step(command)
         self.assertEqual(self.hook.read_text(), "hook 2\n")
         self.write(self.hook, "mine\n")
         self.assertEqual(self.hook_state(), "edited")
