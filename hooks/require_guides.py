@@ -29,6 +29,14 @@ FILES = {
     "flutter": ["*.dart"],
     "changelog": ["CHANGELOG*", "*/CHANGELOG*"],
     "project-docs": ["README.md", "docs/*.md"],
+    # All code, not only files with a name like "login": the usual hole is a plain view that shows someone else's data.
+    "security": [
+        *("*." + kind for kind in (
+            "py js jsx mjs cjs ts tsx vue svelte html php rb go rs java kt kts swift m dart cs c cc cpp h sh ps1 sql tf gradle").split()),
+        # Settings, secrets and packages
+        ".env*", "*/.env*", "*.yml", "*.yaml", "Dockerfile*", "*/Dockerfile*", "*package.json", "*requirements*.txt", "*pyproject.toml",
+        "*AndroidManifest.xml", "*Info.plist",
+    ],
 }
 COMMANDS = {
     "task-workflow": {"branch", "commit", "request"},
@@ -141,7 +149,7 @@ def git_actions(command, cwd):
 
 def file_guides(command):
     """Guides for the kinds of files that a shell command names."""
-    names = re.findall(r"[\w./-]*\w\.\w+", command)
+    names = re.findall(r"[\w./-]*(?:\w\.\w+|\.env\b)", command)
     return {guide for guide in FILES if any(covers(guide, name) for name in names)}
 
 

@@ -89,6 +89,26 @@ class TestEdits(Base):
             self.assertEqual(self.refused("Edit", self.project / name), [], name)
         self.assertEqual(self.refused("Edit", self.project / "CHANGELOG.md"), ["changelog"])
 
+    def test_security_covers_code_settings_and_packages(self):
+        self.write(self.claude / "skills/security-style-guide/SKILL.md", "x")
+        shop = self.make("shop", "- Style guides: django, security-style-guide\n")
+        for name in ("orders/api.ts", "lib/main.dart", "templates/cart.html", "deploy.sh", ".env", "config/.env.production", "Dockerfile",
+                     "ci/build.yml", "web/package.json", "requirements-dev.txt", "android/app/src/main/AndroidManifest.xml"):
+            self.assertEqual(self.refused("Edit", shop / name, session=name), ["django", "security"] if name.endswith("html") else ["security"], name)
+        for name in ("README.md", "docs/environment.md", "static/site.css", "logo.svg", "data.json"):
+            self.assertEqual(self.refused("Edit", shop / name), [], name)
+        self.assertEqual(self.refused("Edit", shop / "views.py"), ["django", "security"])  # both in one go
+        self.load("django-style-guide")
+        self.load("security-style-guide")
+        self.assertEqual(self.refused("Edit", shop / "views.py"), [])
+
+    def test_security_covers_files_changed_from_the_shell(self):
+        self.write(self.claude / "skills/security-style-guide/SKILL.md", "x")
+        shop = self.make("shop", "- Style guides: security-style-guide\n")
+        for command, guides in (("echo KEY=1 > .env; git add -f .env; git commit -m x", ["security"]), ("sed -i s/a/b/ api.ts && git commit -am x", ["security"]),
+                                ("sed -i s/a/b/ README.md && git commit -am x", []), ("git commit -m 'read process.env again'", [])):
+            self.assertEqual(self.refused("Bash", command, cwd=shop, session=command), guides, command)
+
     def test_projects_that_did_not_ask(self):
         plain = self.make("plain", "# Plain\n\nWe like style guides.\n")
         self.assertEqual(self.refused("Edit", plain / "a.py"), [])
