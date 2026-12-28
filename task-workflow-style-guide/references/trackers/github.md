@@ -17,7 +17,8 @@ Needs the `gh` CLI, signed in (`gh auth status`). IDs are issue numbers: `#42` i
 
 - **Closing:** `Closes #42` in the request body closes the issue on merge, but only when the request targets the
   default branch. In a stacked request, repeat it in the one that reaches `main`. `Refs: #42` in a commit links only.
-- A label must exist before `--label` can use it: `gh label create <name>`.
+- A label must exist before `--label` can use it: `gh label create <name>`. Repeat `--label` for a second one, such as
+  `--label bug --label "severity: high"`.
 - `gh` has no milestone command: `gh api repos/{owner}/{repo}/milestones -f title="<name>"`, and add
   `-f due_on=2026-12-15T00:00:00Z` for a date.
 - **Repository settings** (Settings, General, Pull Requests): allow merge commits only, and turn on "Automatically

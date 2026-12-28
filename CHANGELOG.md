@@ -20,6 +20,10 @@ Tested on Linux only so far. Windows and macOS are not tested yet (#32).
 - A hook in the project that makes Claude load a guide before the first change it covers. It needs Python 3.9 or later. Without
   it, Claude gets a reminder instead. `security-style-guide` only has the reminder (#33).
 
+### Changed
+
+- `issue-report-style-guide`: Claude puts the severity of a bug in a label or in the tracker's own field, no longer in the text.
+
 ### Fixed
 
 - On Windows without Git Bash, the hook no longer blocks every edit it covers (#29).
