@@ -41,12 +41,12 @@ install.
 
 ## Add or change a skill
 
-Create `<name>/SKILL.md` with `name:` (the same as the folder) and `description:` in its frontmatter, and commit it:
-the commands copy committed versions only. To try it, copy it into a project.
+Create `<name>/SKILL.md` with `name:` (the same as the folder) and `description:` in its frontmatter. To try it before you push,
+run `python3 install.py add PROJECT <name>` in your clone. The plugin's commands run the same script.
 
 After changing a skill's scripts, run its tests:
 
 ```bash
 python3 -m unittest discover -s <skill>/tests
-python3 -m unittest discover -s tests            # after changing install.sh, the hook, the plugin or SETUP.md
+python3 -m unittest discover -s tests            # after changing install.py, the hook, the plugin or SETUP.md
 ```

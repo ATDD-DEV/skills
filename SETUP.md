@@ -7,9 +7,14 @@ Use the commands in the [README](README.md#install-in-a-project). This page has 
 Someone ran a command that sent you to one of the jobs below. Do "Before you start", that one job, then "Finish". The rest of
 this page is background.
 
-"The clone" is the copy of this repository that you are reading. "The script" is the clone's `install.sh`: always give it
-`--project` with the project's top folder. Always call a guide by its full name, such as
-`django-style-guide`, never only `django`.
+"The clone" is the copy of this repository that you are reading. "The script" is the clone's `install.py`. Run it with
+Python 3.9 or later (`python3`, or `python` or `py` on Windows), and always give it the project's top folder:
+
+```bash
+python3 CLONE/install.py list PROJECT
+```
+
+Always call a guide by its full name, such as `django-style-guide`, never only `django`.
 
 In every job:
 
@@ -33,41 +38,42 @@ In every job:
 1. Prepare the project. If it isn't a Git repository, ask whether to run `git init`. If its `.gitignore` ignores `.claude`,
    show the lines that would let `.claude/skills/`, `.claude/hooks/` and `.claude/settings.json` through, and ask before you
    change it.
-2. Run the script with `--list`. If the project already has guides, say which ones, and that this brings them up to date.
+2. Run `install.py list PROJECT`. If the project already has guides, say which ones, and that this brings them up to date.
 3. Look at the project and let the person choose from all the guides. Put the ones that fit first and mark them as
    recommended, with one reason for each. If they already named the guides they want, don't ask.
-4. Run the script with `--hook` and the guides they chose, plus the ones the project already has.
+4. Run `install.py setup PROJECT GUIDE...` with the guides they chose. It also adds the hook, and updates the guides that are
+   already there.
 5. Update the [line that names the guides](#the-line-that-names-the-guides).
 
 ### Add a guide
 
-1. Run the script with `--list`. If the project has no guide yet, do "Set up a project" instead.
+1. Run `install.py list PROJECT`. If the project has no guide yet, do "Set up a project" instead.
 2. If the person didn't name a guide, let them choose from the ones that are not installed.
-3. Run the script with the names of the new guides.
+3. Run `install.py add PROJECT GUIDE...` with the new guides.
 4. Update the [line that names the guides](#the-line-that-names-the-guides).
 
 ### Remove a guide
 
-1. Run the script with `--list`. If the person didn't name a guide, let them choose from the ones the project has.
-2. Run the script with `--remove` and the names of those guides.
+1. Run `install.py list PROJECT`. If the person didn't name a guide, let them choose from the ones the project has.
+2. Run `install.py remove PROJECT GUIDE...` with those guides.
 3. Update the [line that names the guides](#the-line-that-names-the-guides). If no guide is left, ask whether to do "Uninstall"
    too, which takes out the hook.
 
 ### List the guides
 
-Run the script with `--list`. Show every guide in a table: its name, what it does in a few words, and whether this project has
+Run `install.py list PROJECT`. Show every guide in a table: its name, what it does in a few words, and whether this project has
 it. Say below the table whether the hook is installed. If anything is outdated, say that `/atdd-skills:update` fixes it.
 
 ### Update the guides
 
-1. Run the script with `--check`, and say what is behind. If nothing is, say so and go to "Finish". For a guide reported as
-   `GONE`, see [Older skills](#older-skills).
-2. Run the script without any names. It updates every copy, and the hook.
+1. Run `install.py list PROJECT`, and say what is outdated. If nothing is, say so and go to "Finish". For a guide reported as
+   `gone`, see [Older skills](#older-skills).
+2. Run `install.py update PROJECT`. It updates every guide the project has, and the hook.
 
 ### Uninstall
 
-1. Run the script with `--list`, show what will be removed, and ask the person to confirm.
-2. Run the script with `--uninstall`.
+1. Run `install.py list PROJECT`, show what will be removed, and ask the person to confirm.
+2. Run `install.py uninstall PROJECT`.
 3. Delete the [line that names the guides](#the-line-that-names-the-guides). If that leaves the file empty, delete the file.
 
 ### The line that names the guides
@@ -82,7 +88,7 @@ by its full name. If the line has short names, such as `django`, replace them. I
 
 ### Finish
 
-1. Unless you listed or uninstalled, run the script with `--check`. Skip this if no guide is left.
+1. If you changed anything, run `install.py list PROJECT` to check that every guide the project has is `installed`.
 2. If anything changed, show what changed in Git, and repeat any note the script printed that still applies. Tell the person to
    review and commit it, then restart Claude Code.
 3. Delete the clone if you made it for this.

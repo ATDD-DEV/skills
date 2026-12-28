@@ -15,7 +15,7 @@ open the guide; it cannot make sure that every rule is followed.
 Called without any argument, it is the hook, and reads the event on stdin.
 
 In a project (.claude/hooks/) this file is a copy from ATDD-DEV/skills. Don't edit it there: change it in that repository,
-then copy it again with its install.sh.
+then run /atdd-skills:update.
 """
 import fnmatch
 import json
