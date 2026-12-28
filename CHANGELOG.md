@@ -1,0 +1,33 @@
+# Changelog
+
+## Unreleased
+
+Tested on Linux only so far. Windows and macOS are not tested yet (#32).
+
+### Breaking changes
+
+- `install.sh` is gone. Install and update the style guides with the `/atdd-skills` commands. Guides that it copied into a
+  project are still recognised (#29).
+- The guides can no longer be linked into `~/.claude/skills`. They go into each project, so everyone who clones it has the same
+  ones (#28).
+
+### Added
+
+- Plugin `atdd-skills`, with six commands: `setup`, `add_style`, `remove_style`, `list_style`, `update` and `uninstall`. None of
+  them needs Python or commits anything (#29).
+- Seven style guides: `django`, `security`, `issue-report`, `task-workflow`, `changelog`, `release-version` and `project-docs`,
+  each with `-style-guide` after its name. Some of them run scripts that need Bash or Python (#31).
+- A hook in the project that makes Claude load a guide before the first change it covers. It needs Python 3.9 or later. Without
+  it, Claude gets a reminder instead. `security-style-guide` only has the reminder (#33).
+
+### Fixed
+
+- On Windows without Git Bash, the hook no longer blocks every edit it covers (#29).
+
+### Upgrading
+
+Only if you already use the guides:
+
+1. Install the plugin, as the README says.
+2. Run `/atdd-skills:update` in each project that has the guides, and commit the result.
+3. If you linked the guides into `~/.claude/skills`, remove the links: `SETUP.md`, "Remove an install on your computer".
