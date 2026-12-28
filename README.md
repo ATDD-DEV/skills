@@ -21,6 +21,10 @@ the script's checks by hand, which takes longer. On Windows, Bash means Git Bash
 
 ## Install in a project
 
+This video shows it in 2 minutes: install the plugin, set up a project, and see Claude load the guides before it writes code.
+
+https://github.com/user-attachments/assets/910d5fa2-68d0-48fc-81b7-5ee0571c3f01
+
 The skills are installed with a Claude Code plugin. Add it once:
 
 ```text
