@@ -34,8 +34,8 @@ Then open Claude Code in a project's top folder and use its commands:
 | `/atdd-skills:update` | Brings the project's style guides up to date |
 | `/atdd-skills:uninstall` | Removes the style guides and their configuration from the project |
 
-No command commits anything: you review the changes first. You need Git and access to this
-repository on GitHub, and nothing else for the commands themselves. They work on Linux, macOS and Windows.
+You need Git and access to this repository on GitHub, and nothing else for the commands themselves. They work on Linux, macOS and
+Windows.
 
 The plugin holds only these commands. The guides are copied into the project, so everyone who clones it has the same version,
 without the plugin and without access to this repository.
