@@ -44,6 +44,10 @@ cd docs && make build
   decision: show the list first, use `git mv`, then fix the links (`make check` finds the broken ones).
 - Build once before writing: a failing build is easier to fix with two pages than with twenty.
 - Commit the folder with `package-lock.json`.
+- **Without Python** (`python` and `py` don't work either): copy `<skill-dir>/assets/site` to `docs/` yourself, without
+  overwriting a file and without the guide that isn't wanted. Then replace each `__NAME__` with the value that `values` in
+  `scaffold.py` gives it; `{__TRANSLATIONS__}` is `{}` when the guide is only in English. This prints what you missed:
+  `git grep --untracked -nE "__[A-Z_]+__" -- docs`.
 
 **Keep it independent of the application.** Reading or building the guides never needs the application, its database or its
 containers. If the project builds a Docker image from this folder, add the guides, `docs/node_modules/` and `docs/build/` to
@@ -62,6 +66,9 @@ containers. If the project builds a Docker image from this folder, add the guide
 
 They install the packages when needed. **To read the docs, use `make start`.** `build/` is for a web server: opening its
 `index.html` by double-click shows a page without styles. Say so when you hand over.
+
+**Without `make`**, as on most Windows computers: run `npm install` once in `docs/`, then `npx vitepress dev user_guide` to open a
+guide or `npx vitepress build user_guide` to build it. For `make check`, run `check_docs.py` as in `SKILL.md`.
 
 ## Common changes
 

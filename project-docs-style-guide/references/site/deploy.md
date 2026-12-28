@@ -25,6 +25,10 @@ Each guide is a site of its own, with its own folder and address. `release.sh` h
 `release.sh` names every build after the git tag or commit it came from, and writes the same into `docs-release.txt` on the
 site, so "which docs are live?" has an answer.
 
+It needs Bash, `make` and Node, plus `rsync` and `ssh` to upload, or `zip` to make a zip. Git Bash on Windows has no `rsync`,
+`zip` or `make`: run it in WSL, on Linux or macOS, or in CI. Never upload an internal guide in another way, because the checks
+below are what keeps its pages private.
+
 ## What `release.sh` refuses
 
 - **No guide named, or a guide that doesn't say who reads it** (`internal: true` or `false`): it never guesses.

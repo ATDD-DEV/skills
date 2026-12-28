@@ -96,6 +96,9 @@ the fix is available. Give the advisory or CVE number when there is one.
 5. **Check it:** `bash <skill-dir>/scripts/changelog_check.sh CHANGELOG.md`. It reads the newest entry (`--all` for
    every one) and reports long bullets, breaking changes outside their section, empty or repeated sections, versions out
    of order, and text that looks like a secret. Fix the text, or say why the finding is fine.
+   **Without Bash:** read the newest entry for each of those yourself, and look for secrets in the whole file. Say that you
+   checked it by hand. On Windows, `bash` in PowerShell is often the one of WSL, so first try Git Bash by its path:
+   `& "C:\Program Files\Git\bin\bash.exe" <skill-dir>/scripts/changelog_check.sh CHANGELOG.md`.
 
 ## What to leave out
 

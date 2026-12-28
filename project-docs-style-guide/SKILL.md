@@ -106,6 +106,21 @@ afterwards nobody can tell which came last. In CI it needs the full history, and
 It compares history, not meaning. A page it calls clean can still be wrong, if its sources are incomplete or someone
 edited it without rereading them.
 
+### Without Python
+
+If `python3` is missing, try `python`, then `py`: on Windows it often has only those names. No Python at all: do it by hand for
+the pages this branch touches, and the pages whose sources it changed. Say that you did, and which pages you looked at.
+
+```bash
+git diff --name-only origin/main...HEAD              # what this branch changed: which pages list these files?
+git log -1 --format=%H -- docs/orders.md             # the page's last edit
+git log --oneline COMMIT..HEAD -- "apps/orders/*.py" # its sources since that commit: prints anything, then it is stale
+git status --short                                   # a source changed but not committed counts too
+```
+
+Also check that every listed source exists, that each relative link and image on the page leads to a file, and that the guide's
+menu has the page.
+
 ## Public and internal
 
 **Decide who can read it before anything is uploaded.** Developer docs name servers, settings and weak spots. They stay

@@ -63,7 +63,8 @@ project does until the user chooses to shorten it or move to a tracker: `referen
 ## Starting
 
 Run `bash <skill-dir>/scripts/triage.sh .` (read-only) and report it in 3-5 lines: branch, tree, `main` against
-`origin/main`, live branches, tracker, hooks. `<skill-dir>` is the directory holding this file.
+`origin/main`, live branches, tracker, hooks. `<skill-dir>` is the directory holding this file. If `bash` is missing or fails to
+start, `references/git.md`, "Without Bash", has the same for both scripts.
 
 - **About to edit on `main` or on another task's branch:** create the task branch first. Uncommitted edits come along
   with `git switch -c`.

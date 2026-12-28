@@ -2,15 +2,18 @@
 
 This project teaches Claude Code to follow good practices when it develops software.
 
-| Skill | What it does for you |
-|---|---|
-| [`django-style-guide`](django-style-guide/SKILL.md) | Keeps Django code clean and easy to change, with each kind of code in its own place |
-| [`security-style-guide`](security-style-guide/SKILL.md) | Helps every team, mobile, backend or web, build things that are hard to misuse, with a page for each kind of work |
-| [`issue-report-style-guide`](issue-report-style-guide/SKILL.md) | Helps you write bug reports and tasks that someone else can understand and act on without asking you |
-| [`task-workflow-style-guide`](task-workflow-style-guide/SKILL.md) | Guides you through a task step by step: create a branch, make the change, test it and open a pull request |
-| [`changelog-style-guide`](changelog-style-guide/SKILL.md) | Helps you tell users what changed in a release, in words that matter to them |
-| [`release-version-style-guide`](release-version-style-guide/SKILL.md) | Helps you choose the next version number and release it safely, or take back a bad release |
-| [`project-docs-style-guide`](project-docs-style-guide/SKILL.md) | Helps you write guides for users and developers, and shows which pages are out of date |
+| Skill | What it does for you | Needs |
+|---|---|---|
+| [`django-style-guide`](django-style-guide/SKILL.md) | Keeps Django code clean and easy to change, with each kind of code in its own place | nothing |
+| [`security-style-guide`](security-style-guide/SKILL.md) | Helps every team, mobile, backend or web, build things that are hard to misuse, with a page for each kind of work | nothing |
+| [`issue-report-style-guide`](issue-report-style-guide/SKILL.md) | Helps you write bug reports and tasks that someone else can understand and act on without asking you | nothing |
+| [`task-workflow-style-guide`](task-workflow-style-guide/SKILL.md) | Guides you through a task step by step: create a branch, make the change, test it and open a pull request | Bash; `gh` or `glab` if your tasks are on GitHub or GitLab |
+| [`changelog-style-guide`](changelog-style-guide/SKILL.md) | Helps you tell users what changed in a release, in words that matter to them | Bash |
+| [`release-version-style-guide`](release-version-style-guide/SKILL.md) | Helps you choose the next version number and release it safely, or take back a bad release | Bash |
+| [`project-docs-style-guide`](project-docs-style-guide/SKILL.md) | Helps you write guides for users and developers, and shows which pages are out of date | Python; for a docs site also Node, `make` and Bash |
+
+"Needs" is for the scripts and tools that a guide uses. Without Bash or Python the guide still works: it tells Claude how to do
+the script's checks by hand, which takes longer. On Windows, Bash means Git Bash, which comes with Git for Windows.
 
 ## Install in a project
 
@@ -32,7 +35,7 @@ Then open Claude Code in a project's top folder and use its commands:
 | `/atdd-skills:uninstall` | Removes the style guides and their configuration from the project |
 
 No command commits anything: you review the changes first. You need Git and access to this
-repository on GitHub. It works on Linux, macOS and Windows, and nobody needs Python.
+repository on GitHub, and nothing else for the commands themselves. They work on Linux, macOS and Windows.
 
 The plugin holds only these commands. The guides are copied into the project, so everyone who clones it has the same version,
 without the plugin and without access to this repository.

@@ -22,8 +22,8 @@ In every job:
 - **Leave a guide that is "not ours" alone**, and say so.
 - **Don't install anything in `~/.claude`, and don't commit.** The person reviews the changes first.
 - **To let the person choose guides**, show a list they can tick, if you have a tool for that. If it takes fewer options than
-  there are guides, split them over several questions. Say in a few words what each guide does, from the table in the README.
-  Wait for the answer.
+  there are guides, split them over several questions. Say in a few words what each guide does and what it needs, from the
+  table in the README. Wait for the answer.
 
 ### Before you start
 
@@ -73,8 +73,8 @@ In every job:
 
 ### List the guides
 
-[See what the project has](#see-what-the-project-has). Show every guide in a table: its name, what it does in a few words, and
-whether this project has it. Say below the table whether the hook is installed. If anything is outdated, say that
+[See what the project has](#see-what-the-project-has). Show every guide in a table: its name, what it does in a few words, what
+it needs, and whether this project has it. Say below the table whether the hook is installed. If anything is outdated, say that
 `/atdd-skills:update` fixes it.
 
 ### Update the guides
@@ -220,8 +220,8 @@ refused until Claude has loaded the guide, once per session.
 
 - It makes Claude open the guide. It can't make sure that every rule is followed.
 - **Start Claude Code in the project's top folder.** It doesn't read a project's settings from a folder above or below it.
-- **Nobody needs Python.** With Python 3.9 or later, Claude is stopped until it has loaded the guide. Without it, or on Windows
-  without Git Bash, nothing is ever blocked: Claude only gets a reminder at the start of a session.
+- **Nobody needs Python for the hook.** With Python 3.9 or later, Claude is stopped until it has loaded the guide. Without it,
+  or on Windows without Git Bash, nothing is ever blocked: Claude only gets a reminder at the start of a session.
 - Claude Code asks each person once whether they trust the folder. The hook runs only after that.
 - Files changed by a shell command are checked at the commit, not before, and only if the command names them.
 
