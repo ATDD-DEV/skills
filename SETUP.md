@@ -181,9 +181,10 @@ git -C PROJECT rm -r -q -- .claude/skills/GUIDE
 
 ### Copy the hook
 
-1. If the hook is edited, show the change and ask first. Then:
+1. If the hook is edited, show the change and ask first. Then run these two, the first one for the same reason as for a guide:
 
    ```bash
+   git -C CLONE read-tree HEAD
    git -C CLONE --work-tree=PROJECT/.claude checkout HEAD -- hooks/require_guides.py
    ```
 
