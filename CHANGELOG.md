@@ -15,6 +15,8 @@
 
 ### Fixed
 
+- After Claude Code compacts a conversation, Claude has to load each guide again before the next action it covers. Before, a guide
+  still counted as loaded, although its text could be gone. This also holds for subagents (#59).
 - The hook now also refuses a shell command that clearly writes a file (`>`, `>>`, `tee` or `sed -i`) until Claude has loaded the
   guide for that file. Before, Claude was only stopped at the commit, when the code was already written. Run
   `/atdd-skills:update` in each project to get the new hook (#57).
