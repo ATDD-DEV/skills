@@ -44,7 +44,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'From .claude/hooks/require_guides.py: before the first change, commit or pull request in this project, load the style guides that its CLAUDE.md or AGENTS.md names, with the Skill tool.'",
+            "command": "echo 'From .claude/hooks/require_guides.py: the CLAUDE.md or AGENTS.md of this project names its style guides. Load each style guide before the first action it covers, with the Skill tool.'",
             "timeout": 15,
             "onFailure": "continue"
           },

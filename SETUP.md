@@ -138,6 +138,9 @@ git -C CLONE rev-parse HEAD:hooks/require_guides.py
 git -C CLONE rev-list --objects HEAD -- hooks/require_guides.py
 ```
 
+If the two numbers are the same, compare the settings too: the hook is outdated if a command in the clone's `hooks/settings.json`
+is not in the project's `.claude/settings.json`, word for word.
+
 If the person has a folder with the name of a guide in `~/.claude/skills`, tell them: on this computer Claude uses that one
 instead of the project's. See [Remove an install on your computer](#remove-an-install-on-your-computer).
 
