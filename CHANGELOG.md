@@ -18,6 +18,9 @@
 - The hook now also refuses a shell command that clearly writes a file (`>`, `>>`, `tee` or `sed -i`) until Claude has loaded the
   guide for that file. Before, Claude was only stopped at the commit, when the code was already written. Run
   `/atdd-skills:update` in each project to get the new hook (#57).
+- The reminder at the start of a session tells Claude to load each guide before the first action it covers. Before, it sounded as if
+  Claude had to load all of them before the first change (#60).
+- `/atdd-skills:update` also updates the hook when only its settings changed, such as this reminder (#60).
 - The hook finds the right project for a commit after `cd ..`, after a `cd` inside `( )`, and on Windows after `cd /c/...` (#57).
 - The hook no longer hangs on a command with a very long word, such as an image as text (#58).
 

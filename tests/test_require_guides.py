@@ -571,6 +571,11 @@ class TestSettings(unittest.TestCase):
         reminder = self.events["SessionStart"][0]["hooks"][0]["command"]
         self.assertRegex(reminder, r"^echo '[^'$`\\\\]+'$")
 
+    def test_the_reminder_asks_for_a_guide_only_when_it_is_needed(self):
+        reminder = self.events["SessionStart"][0]["hooks"][0]["command"]
+        self.assertIn("Load each style guide before the first action it covers", reminder)
+        self.assertNotIn("before the first change", reminder)
+
 
 if __name__ == "__main__":
     unittest.main()
