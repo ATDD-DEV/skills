@@ -49,7 +49,9 @@ COMMANDS = {
 }
 # Guides that got another name. Projects may still ask for the old one, or hold a copy under it.
 RENAMED = {"task-to-merge": "task-workflow"}
-LINE = re.compile(r"^\s*(?:[-*]\s+)?\**style guides?\**\s*:\**\s*(.+)$", re.I | re.M)
+LINE = re.compile(r"^[ \t]*(?:[-*][ \t]+)?\**style guides?\**[ \t]*:\**[ \t]*(.*)$", re.I | re.M)
+# What stands below that line when nothing follows on it: a list, or else one line of text
+BELOW = re.compile(r"\s*^([ \t]*)[-*+][ \t]+.+(?:\n\s*^\1[-*+][ \t]+.+)*|\s*.+", re.M)
 HEREDOC = re.compile(r"(?<!<)<<(-)?[ \t]*(['\"]?)(\w+)\2([^\n]*)\n(?:(?P<body>.*?)\n)?(?(1)\t*)\3[ \t]*(?=\n|$)", re.S)
 
 
@@ -78,8 +80,21 @@ SHOW = {0xE000: None, **{hidden: i for i, hidden in HIDE.items()}}
 # What looks like the name of a file, anywhere in a command
 NAME = re.compile(r"(?<![\w./-])(?:~(?=/)|[a-zA-Z]:(?=/))?[\w./-]*(?:\w\.\w+|\.env\b)")
 # Programs, and commands of Git, that change no file they are given. This only matters where a change can't be seen: see watch().
-READERS = set("cat head tail less wc ls grep egrep fgrep rg diff cmp stat file echo printf test [ basename dirname which cd".split())
+READERS = {
+    *"cat head tail less wc ls grep egrep fgrep rg diff cmp stat file echo printf test [ basename dirname which cd".split(),
+    # PowerShell, in lower case, with the short names
+    *"get-content gc type select-string sls get-childitem gci dir get-item gi test-path resolve-path split-path join-path get-filehash".split(),
+    *"write-output write-host measure-object measure select-object select where-object where ? sort-object sort group-object group".split(),
+    *"compare-object format-table ft format-list fl convertto-json out-string out-host out-null set-location sl push-location".split(),
+}
 GIT_READERS = {"diff", "log", "show", "status", "blame", "grep", "ls-files"}
+# PowerShell commands that hand the files they find to the next one, and the one that runs something on each
+FINDERS = {"get-childitem", "gci", "dir", "ls", "get-item", "gi"}
+EACH = {"foreach-object", "foreach", "%"}
+# What only looks at such a file, such as $_.Name, or .Length and -replace after a bracket
+VALUE = re.compile(r"(?!.*\.(delete|moveto|encrypt|decrypt)$)(\$(_|psitem))?(\.\w+)*$|-\w+$", re.I)
+# How often one command may look for a file. More takes seconds, and Claude Code stops the hook after 15.
+LOOKUPS = 5000
 # The start of a path that is the same from every folder
 FULL = re.compile(r"[/~\\]|[a-zA-Z]:")
 
@@ -95,9 +110,25 @@ def project_of(folder):
     return next((p for p in (folder, *folder.parents) if os.path.exists(p / ".git")), None)  # never an error, whatever the name
 
 
+def inside(path, root):
+    """The path from the project's top folder. relative_to() does the same, but takes long when there are many folders."""
+    return path.as_posix()[len(root.as_posix()):].lstrip("/")
+
+
 def guide_name(skill):
     name = skill.removesuffix(SUFFIX)
     return RENAMED.get(name, name)
+
+
+def names_asked(text):
+    """What follows "Style guides:", on the same line or below it. Empty when there is no such line, or nothing follows."""
+    if not (line := LINE.search(text)):
+        return []
+    clean = lambda names: [n for n in (n.strip(" \t.*+-").lower() for n in re.split("[,\n]", re.sub("<!--.*", "", names).replace("`", ""))) if n]
+    if names := clean(line[1]):
+        return names
+    below = BELOW.match(text, line.end())
+    return clean(below[0]) if below else []
 
 
 @functools.lru_cache(maxsize=None)
@@ -106,12 +137,10 @@ def guides_of(folder, root):
     for place in (folder, *folder.parents):
         for name in ("CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md"):
             try:
-                found = LINE.search((place / name).read_text(encoding="utf-8", errors="replace"))
+                text = (place / name).read_text(encoding="utf-8-sig", errors="replace")  # some editors on Windows add a byte order mark
             except OSError:
                 continue
-            if found:
-                names = re.sub(r"<!--.*", "", found[1]).replace("`", "").split(",")
-                names = [n for n in (n.strip(" .*").lower() for n in names) if n]
+            if names := names_asked(text):
                 # Below the top folder, "Style guide: see docs/style.md" must not switch the project's guides off.
                 if place == root or all(n == "none" or n.endswith(SUFFIX) or guide_name(n) in {*FILES, *COMMANDS} for n in names):
                     return [guide_name(n) for n in names if n != "none"]
@@ -203,10 +232,10 @@ def files_of(words):
 
 
 def parts_of(command, cwd, tool):
-    """(words, folder, known, targets, files) for each part of a shell command.
+    """(words, folder, known, targets, files, end) for each part of a shell command.
 
     folder is where it runs, as far as that is known. targets is what it sends output to, as written. files are the paths it
-    clearly writes.
+    clearly writes. end is the character that ends the part.
 
     A wrong refusal is worse than a missed one, which the commit still catches. So when anything is unclear, there are no files.
     """
@@ -246,12 +275,17 @@ def parts_of(command, cwd, tool):
             continue
         while words and (re.match(r"\w+=", words[0]) or words[0] in ("then", "do", "else", "!", "{", "time", "command", "sudo", "if")):
             words = words[1:]
+        if tool == "PowerShell":
+            if len(words) > 2 and words[0].startswith("$") and words[1] == "=":
+                words = words[2:]
+            if len(words) == 1 and re.search(r"\s", words[0]):  # only a text, such as a message for later
+                words = []
         targets = names[:]
         names += files_of(words) if words else []
         # After a cd that can't be followed, only a full path says where a file is.
         files = [path_from(folder, n) for n in names if known or FULL.match(n)] if clear else []
-        yield words, folder, known, targets, [path for path in files if path]
-        if words and words[0].lower() in ("cd", "chdir", "pushd", "set-location", "push-location"):
+        yield words, folder, known, targets, [path for path in files if path], token["end"]
+        if words and words[0].lower() in ("cd", "chdir", "pushd", "set-location", "sl", "push-location"):
             name = next((w for w in words[1:] if w == "-" or not w.startswith("-")), "~")
             target = None if name == "-" or re.search(r"[*?]", name) else path_from(folder, name)
             known = bool(target) and (known or bool(FULL.match(name)))
@@ -265,9 +299,13 @@ def parts_of(command, cwd, tool):
         words, names, redirect = [], [], ""
 
 
+def tool_of(words):
+    return os.path.basename(words[0]).lower() if words else ""
+
+
 def reads(words):
     """Whether this command surely changes none of the files it names."""
-    tool = os.path.basename(words[0]) if words else ""
+    tool = tool_of(words)
     if tool == "git":
         return git_verb(words)[0] in GIT_READERS
     return tool in READERS or tool == "sed" and not any(re.match(r"-[a-zA-Z]*i|--in-place", w) for w in words)
@@ -285,6 +323,22 @@ def runs_on_found(words):
             rest = rest[2:] if rest[0] in ("-n", "-I", "-P", "-d", "-L", "-s", "-a", "-E") else rest[1:]
         return rest
     return []
+
+
+def pipes_on(parts):
+    """Where PowerShell hands files that it finds to something that may change them, as in: dir *.py | % { Set-Content $_ x }"""
+    found = None
+    for words, folder, *_, end in parts:
+        tool, rest = tool_of(words), words
+        if tool in EACH:
+            rest = [w for w in words[1:] if not w.startswith("-")]  # such as -Process
+        rest = [w for w in (w.strip("{}") for w in rest) if w]
+        if found and rest and not reads(rest) and not VALUE.match(rest[0]):
+            return found
+        found = found if end in "|()" else None
+        if end == "|" and tool in FINDERS:
+            found = folder
+    return None
 
 
 def names_in(text):
@@ -334,14 +388,28 @@ def watch(event, command, parts):
     def kinds(name):
         return {guide for guide in FILES if covers(guide, name)}
 
+    def guess_all(folder):
+        """For a command that changes files it only finds: any kind of file it speaks of counts."""
+        for word in (w for part in parts for w in part[0]):
+            guesses.setdefault(folder, set()).update(kinds(word.split("=")[-1]))
+
     def add(text, folder, known, counts=False, reading=False):
-        for name, clear in names_in(text):
+        add_names(names_in(text), folder, known, counts, reading)
+
+    def add_everywhere(text, counts=False, reading=False):
+        """For names that don't show in which of the command's folders they are."""
+        names = list(dict.fromkeys(names_in(text)))
+        for folder, known in list(places)[:max(1, LOOKUPS // max(1, len(names)))]:
+            add_names(names, folder, known, counts, reading)
+
+    def add_names(names, folder, known, counts, reading):
+        for name, clear in names:
             if name.startswith("//"):  # a web address
                 continue
             path = path_from(folder, name) if clear and (known or FULL.match(name)) else None
             if path:
                 root = project_of(path.parent)
-                if root and path not in seen and kinds(path.relative_to(root).as_posix()):
+                if root and path not in seen and kinds(inside(path, root)):
                     seen[path] = state_of(path)
                 if counts and path in seen:
                     seen[path] = None
@@ -349,7 +417,7 @@ def watch(event, command, parts):
                 guesses.setdefault(folder, set()).update(kinds(name))
 
     commits = [i for i, part in enumerate(parts) if part[0] and kind_of(part[0]) == "commit"]
-    for i, (words, folder, known, targets, _) in enumerate(parts):
+    for i, (words, folder, known, targets, *_) in enumerate(parts):
         kind, given = kind_of(words) if words else None, words
         verb, args = git_verb(words) if words and os.path.basename(words[0]) == "git" else ("", [])
         if verb and "-C" in words[:-1]:
@@ -362,17 +430,16 @@ def watch(event, command, parts):
         for target in targets:
             add(target, folder, known)
         if (program := runs_on_found(words)) and not reads(program):
-            for word in (w for part in parts for w in part[0]):
-                guesses.setdefault(folder, set()).update(kinds(word.split("=")[-1]))
+            guess_all(folder)
+    if event["tool_name"] == "PowerShell" and (folder := pipes_on(parts)):
+        guess_all(folder)
     places = dict.fromkeys((part[1], part[2]) for part in parts)
     for found in HEREDOC.finditer(command):
         # Text for a file or a message counts for nothing. Given to any other program, it can be code that writes the files it names.
         line = command[:found.start()].rsplit("\n", 1)[-1]
         if found["body"] and not re.search(r"\b(cat|tee|git|gh|glab)\b(?! apply)", line):
-            for folder, known in places:
-                add(found["body"], folder, known, counts=bool(commits))
-    for folder, known in places:  # what is left, such as F=a.py: it only counts if the file changes
-        add(command, folder, known, reading=True)
+            add_everywhere(found["body"], counts=bool(commits))
+    add_everywhere(command, reading=True)  # what is left, such as F=a.py: it only counts if the file changes
 
     noted = watched(event)
     lines = [json.dumps({"path": str(p), "state": state}) for p, state in seen.items() if p not in noted or state is None]
@@ -427,7 +494,7 @@ def edit_guides(path, only=None):
     root = project_of(path.parent) if path.is_absolute() else None
     if not root or only and not same(root, only):
         return {}
-    return {g: root for g in guides_of(path.parent, root) if covers(g, path.relative_to(root).as_posix())}
+    return {g: root for g in guides_of(path.parent, root) if covers(g, inside(path, root))}
 
 
 def wanted(event):
@@ -439,7 +506,7 @@ def wanted(event):
         # Not every command shows that it writes a file, so files it names are also checked at the commit. Asking Git what
         # changed would run programs that the project's own Git settings name, before the user has approved anything.
         watch(event, command, parts)
-        for words, folder, _, _, files in parts:
+        for words, folder, _, _, files, _ in parts:
             for path in files:
                 need.update(edit_guides(path))
             if not words or not (kind := kind_of(words)):
@@ -450,7 +517,12 @@ def wanted(event):
                 need.update(due_at_commit(event, root) if kind == "commit" else {})
                 need.update({g: root for g in guides_of(root, root) if kind in COMMANDS.get(g, ())})
         return need
-    return edit_guides(Path((data.get("file_path") or data.get("notebook_path") or "").replace("\\", "/")))
+    path = Path((data.get("file_path") or data.get("notebook_path") or "").replace("\\", "/"))
+    # On Windows, looking at //server/x calls that server and can log in to it. The user hasn't approved the edit yet, so
+    # this only looks at a share when Claude Code already runs there.
+    if path.drive.startswith("\\") and path.drive.lower() != Path(event["cwd"]).drive.lower():
+        return {}
+    return edit_guides(path)
 
 
 # --- what Claude has loaded ---
