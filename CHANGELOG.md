@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 - 2026-12-30
+
+Run `/atdd-skills:update` in each project: all of this is in the hook, and each project has its own copy of it.
 
 ### Added
 
@@ -18,8 +20,7 @@
 - After Claude Code compacts a conversation, Claude has to load each guide again before the next action it covers. Before, a guide
   still counted as loaded, although its text could be gone. This also holds for subagents (#59).
 - The hook now also refuses a shell command that clearly writes a file (`>`, `>>`, `tee` or `sed -i`) until Claude has loaded the
-  guide for that file. Before, Claude was only stopped at the commit, when the code was already written. Run
-  `/atdd-skills:update` in each project to get the new hook (#57).
+  guide for that file. Before, Claude was only stopped at the commit, when the code was already written (#57).
 - The reminder at the start of a session tells Claude to load each guide before the first action it covers. Before, it sounded as if
   Claude had to load all of them before the first change (#60).
 - `/atdd-skills:update` also updates the hook when only its settings changed, such as this reminder (#60).
@@ -34,8 +35,8 @@
 ### Security
 
 - On Windows, the hook no longer looks at a file on a network share before you have approved the edit, unless Claude Code runs on
-  that share. Before, an edit of `\\server\share\a.py` made Windows contact that server, and could send it your login name and a hash
-  of your password. Update the hook in each project with `/atdd-skills:update`.
+  that share. Before, an edit of `\\server\share\a.py` could make Windows contact that server, and send it your login name and a
+  hash of your password.
 
 ## v0.1.1 - 2026-12-28
 
