@@ -2,12 +2,24 @@
 
 ## Unreleased
 
+### Added
+
+- A folder can ask for other style guides than the rest of the project, or for none, such as a folder with throwaway scripts. Put
+  a `Style guides` line in a `CLAUDE.md` or `AGENTS.md` in that folder: `SETUP.md`, "Other guides for one folder". If a folder
+  already has such a line, it now counts (#58).
+
+### Changed
+
+- At a commit, the hook asks only for the guides of files that changed after a command named them, and that are in the project
+  being committed. Before, `cat shop/views.py` was enough, and so was a file in another project (#58).
+
 ### Fixed
 
 - The hook now also refuses a shell command that clearly writes a file (`>`, `>>`, `tee` or `sed -i`) until Claude has loaded the
   guide for that file. Before, Claude was only stopped at the commit, when the code was already written. Run
   `/atdd-skills:update` in each project to get the new hook (#57).
 - The hook finds the right project for a commit after `cd ..`, after a `cd` inside `( )`, and on Windows after `cd /c/...` (#57).
+- The hook no longer hangs on a command with a very long word, such as an image as text (#58).
 
 ## v0.1.1 - 2026-12-28
 

@@ -192,6 +192,13 @@ class TestSteps(unittest.TestCase):
         self.write(self.hook, "mine\n")
         self.assertEqual(self.hook_state(), "edited")
 
+    def test_the_files_where_a_folder_can_have_its_own_line(self):
+        for name in ("spikes/CLAUDE.md", "a/b/AGENTS.md", "a/MYCLAUDE.md", "node_modules/x/CLAUDE.md"):
+            self.write(self.project / name, "x\n")
+        self.write(self.project / ".gitignore", "node_modules/\n")
+        listed, = commands("The line that names the guides")
+        self.assertEqual(sorted(self.run_step(listed).splitlines()), ["a/b/AGENTS.md", "spikes/CLAUDE.md"])
+
     def test_what_the_project_ignores_is_seen(self):
         ignored, = commands("Set up a project")
         self.assertEqual(self.run_step(ignored, ok=(1,)), "")
