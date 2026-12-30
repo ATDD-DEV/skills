@@ -217,7 +217,8 @@ by its full name. If the line has short names, such as `django`, replace them. I
 Claude decides by itself when to load a skill, and sometimes doesn't. So `/atdd-skills:setup` also adds a hook to the project:
 `.claude/hooks/require_guides.py` and `.claude/settings.json`. It reads the
 [line that names the guides](#the-line-that-names-the-guides). The first edit, commit or pull request that a guide covers is
-refused until Claude has loaded the guide, once per session.
+refused until Claude has loaded the guide, once per session, and again after Claude Code compacts the conversation: the text of
+the guide may be gone then.
 
 - It makes Claude open the guide. It can't make sure that every rule is followed.
 - **Start Claude Code in the project's top folder.** It doesn't read a project's settings from a folder above or below it.

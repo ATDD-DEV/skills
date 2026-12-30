@@ -179,6 +179,29 @@ class TestLoading(Base):
         self.hook("SessionStart", source="clear")
         self.assertEqual(self.refused("Edit", self.project / "a.py"), ["django"])
 
+    def test_after_a_compaction_the_guides_are_due_again(self):
+        """Their text may be cut or gone. The files that were changed before it still are."""
+        def commit_after(source):
+            self.load("django-style-guide", session=source)
+            self.assertEqual(self.refused("Bash", "sed -i s/1/2/ shop/views.py", session=source), [])
+            self.write(self.project / "shop/views.py", f"changed before {source}")
+            self.hook("SessionStart", session=source, source=source)
+            self.load("task-workflow-style-guide", session=source)
+            return self.refused("Bash", "git commit -am x", session=source)
+
+        self.assertEqual({source: commit_after(source) for source in ("compact", "clear", "startup")}, {"compact": ["django"], "clear": [], "startup": []})
+        self.assertEqual(self.refused("Edit", self.project / "a.py", session="compact"), ["django"])
+        self.load("django-style-guide", session="compact")
+        self.assertEqual(self.refused("Edit", self.project / "a.py", session="compact"), [])
+
+    def test_a_subagent_is_compacted_by_itself(self):
+        """Claude Code then sends the event with the subagent's own agent_id."""
+        agents = {"main": {}, "a1": {"agent_id": "a1"}, "a2": {"agent_id": "a2"}}
+        for who in agents.values():
+            self.load("django-style-guide", **who)
+        self.hook("SessionStart", source="compact", agent_id="a1")
+        self.assertEqual({name: self.refused("Edit", self.project / "a.py", **who) for name, who in agents.items()}, {"main": [], "a1": ["django"], "a2": []})
+
     def test_a_guide_that_is_not_installed_never_blocks(self):
         other = self.make("other", "- Style guides: flutter, nonsense\n")
         reply = self.hook("PreToolUse", tool_name="Edit", tool_input={"file_path": str(other / "a.dart")})
@@ -423,6 +446,9 @@ class TestSettings(unittest.TestCase):
     def test_a_hook_that_cannot_run_never_blocks(self):
         """On Windows without Git Bash, Claude Code runs these in PowerShell, where they fail. Without this it blocks every edit."""
         self.assertEqual([hook.get("onFailure") for hook in self.hooks], ["continue"] * len(self.hooks))
+
+    def test_the_hook_runs_when_guides_have_to_be_loaded_again(self):
+        self.assertEqual([group["matcher"] for group in self.events["SessionStart"]], ["startup|clear|compact"])
 
     def test_every_hook_can_be_found_again_to_remove_it(self):
         self.assertTrue(all("require_guides.py" in hook["command"] for hook in self.hooks))

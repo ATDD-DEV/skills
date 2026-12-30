@@ -7,6 +7,7 @@ A project opts in with one line in its CLAUDE.md or AGENTS.md. Without the line,
 
 Then, once per session, the first action a guide covers is refused until Claude has loaded that guide. It makes Claude
 open the guide; it cannot make sure that every rule is followed.
+When Claude Code compacts the conversation, it starts over, because the text of a guide may be cut or gone.
 
 It reads the event on stdin. The project's .claude/settings.json runs it, with what is in settings.json next to this file.
 
@@ -318,7 +319,8 @@ def answer(event):
     name = event.get("hook_event_name")
     if name == "SessionStart":
         record_of(event).unlink(missing_ok=True)
-        session_file(event).unlink(missing_ok=True)
+        if event.get("source") != "compact":  # a compaction can drop a guide's text, but the changed files are still changed
+            session_file(event).unlink(missing_ok=True)
     elif name == "UserPromptExpansion":
         remember(event, event.get("command_name") or "")
     elif name == "PostToolUse":
@@ -336,7 +338,7 @@ def answer(event):
                 "hookEventName": "PreToolUse", "permissionDecision": "deny",
                 "permissionDecisionReason":
                     f"This project's style guides come first. Load {' and '.join(first)} with the Skill tool, "
-                    "check what you already changed against it, then do this again. Needed once per session. Without a Skill tool, read "
+                    "check what you already changed against it, then do this again. Needed once per session, and again after a compaction. Without a Skill tool, read "
                     + " and ".join(str(p) for p in first.values()) + "."}}
         if absent:
             return {"systemMessage": f"This project asks for {', '.join(absent)}, which is not installed on this computer. Going on without it."}
