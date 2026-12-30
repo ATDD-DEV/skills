@@ -5,6 +5,8 @@ A project opts in with one line in its CLAUDE.md or AGENTS.md. Without the line,
 
     - Style guides: django-style-guide, task-workflow-style-guide
 
+A folder in the project can have such a line of its own, for the files in it. "none" stands for no guide.
+
 Then, once per session, the first action a guide covers is refused until Claude has loaded that guide. It makes Claude
 open the guide; it cannot make sure that every rule is followed.
 
@@ -14,6 +16,8 @@ In a project (.claude/hooks/) this file is a copy from ATDD-DEV/skills. Don't ed
 then run /atdd-skills:update.
 """
 import fnmatch
+import functools
+import glob
 import json
 import os
 import re
@@ -45,7 +49,7 @@ COMMANDS = {
 # Guides that got another name. Projects may still ask for the old one, or hold a copy under it.
 RENAMED = {"task-to-merge": "task-workflow"}
 LINE = re.compile(r"^\s*(?:[-*]\s+)?\**style guides?\**\s*:\**\s*(.+)$", re.I | re.M)
-HEREDOC = re.compile(r"(?<!<)<<(-)?[ \t]*(['\"]?)(\w+)\2([^\n]*)\n(?:.*?\n)?(?(1)\t*)\3[ \t]*(?=\n|$)", re.S)
+HEREDOC = re.compile(r"(?<!<)<<(-)?[ \t]*(['\"]?)(\w+)\2([^\n]*)\n(?:(?P<body>.*?)\n)?(?(1)\t*)\3[ \t]*(?=\n|$)", re.S)
 
 
 def literal(escape, *more):
@@ -70,6 +74,11 @@ TOKEN = re.compile(r"\d*(?P<redirect>>>|>\||>&|>|<>|<<<|<<|<&|<|&>>?)|(?P<end>[;
 # Plain text is moved to characters that mean nothing to TOKEN, and back afterwards. The first one stands for an empty word.
 HIDE = {i: 0xE000 + i for i in range(1, 128)}
 SHOW = {0xE000: None, **{hidden: i for i, hidden in HIDE.items()}}
+# What looks like the name of a file, anywhere in a command
+NAME = re.compile(r"(?<![\w./-])(?:~(?=/)|[a-zA-Z]:(?=/))?[\w./-]*(?:\w\.\w+|\.env\b)")
+# Programs, and commands of Git, that change no file they are given. This only matters where a change can't be seen: see watch().
+READERS = set("cat head tail less wc ls grep egrep fgrep rg diff cmp stat file echo printf test [ basename dirname which cd".split())
+GIT_READERS = {"diff", "log", "show", "status", "blame", "grep", "ls-files"}
 # The start of a path that is the same from every folder
 FULL = re.compile(r"[/~\\]|[a-zA-Z]:")
 
@@ -79,10 +88,10 @@ STATE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "clau
 
 # --- what the project asks for ---
 
+@functools.lru_cache(maxsize=None)
 def project_of(folder):
     """The top folder of the Git project that holds this folder, or None."""
-    folder = Path(folder)
-    return next((p for p in (folder, *folder.parents) if (p / ".git").exists()), None)
+    return next((p for p in (folder, *folder.parents) if os.path.exists(p / ".git")), None)  # never an error, whatever the name
 
 
 def guide_name(skill):
@@ -90,15 +99,23 @@ def guide_name(skill):
     return RENAMED.get(name, name)
 
 
-def guides_of(root):
-    for name in ("CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md"):
-        try:
-            found = LINE.search((root / name).read_text(encoding="utf-8", errors="replace"))
-        except OSError:
-            continue
-        if found:
-            names = re.sub(r"<!--.*", "", found[1]).replace("`", "").split(",")
-            return [guide_name(n) for n in (n.strip(" .*").lower() for n in names) if n]
+@functools.lru_cache(maxsize=None)
+def guides_of(folder, root):
+    """The guides for the files in this folder: the nearest line decides, as with the nearest AGENTS.md."""
+    for place in (folder, *folder.parents):
+        for name in ("CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md"):
+            try:
+                found = LINE.search((place / name).read_text(encoding="utf-8", errors="replace"))
+            except OSError:
+                continue
+            if found:
+                names = re.sub(r"<!--.*", "", found[1]).replace("`", "").split(",")
+                names = [n for n in (n.strip(" .*").lower() for n in names) if n]
+                # Below the top folder, "Style guide: see docs/style.md" must not switch the project's guides off.
+                if place == root or all(n == "none" or n.endswith(SUFFIX) or guide_name(n) in {*FILES, *COMMANDS} for n in names):
+                    return [guide_name(n) for n in names if n != "none"]
+        if place == root:
+            break
     return []
 
 
@@ -118,13 +135,19 @@ def covers(guide, path):
     return any(fnmatch.fnmatch(path, pattern) for pattern in FILES.get(guide, []))
 
 
+def git_verb(words):
+    """The command given to Git, and what follows it."""
+    rest = words[1:]
+    while rest and rest[0].startswith("-"):
+        rest = rest[2:] if rest[0] in ("-C", "-c", "--git-dir", "--work-tree") else rest[1:]
+    return (rest[0], rest[1:]) if rest else ("", [])
+
+
 def kind_of(words):
     """branch, commit, request, tag or issue, for a command that makes one."""
     tool, rest = os.path.basename(words[0]), words[1:]
     if tool == "git":
-        while rest and rest[0].startswith("-"):
-            rest = rest[2:] if rest[0] in ("-C", "-c", "--git-dir", "--work-tree") else rest[1:]
-        verb, args = (rest[0], rest[1:]) if rest else ("", [])
+        verb, args = git_verb(words)
         if verb == "commit":
             return "commit"
         if verb == "switch" and any(re.match(r"-[a-zA-Z]*[cC]|--(force-)?create", a) for a in args):
@@ -141,9 +164,9 @@ def kind_of(words):
 
 def path_from(folder, name):
     """The path a command means by this name, or None when the shell still has to work it out."""
-    if re.search(r"[$`]", name):
-        return None
     name = name.replace("\\", "/")
+    if re.search(r"[$`]", name) or name.startswith("//"):  # looking at //server/x would call that server
+        return None
     if os.name == "nt":  # Git Bash writes C:/ as /c/
         name = re.sub(r"^/([a-zA-Z])(?=/|$)", r"\1:/", name)
     return Path(os.path.normpath(folder / os.path.expanduser(name)))
@@ -179,7 +202,10 @@ def files_of(words):
 
 
 def parts_of(command, cwd, tool):
-    """(words, folder, files) for each part of a shell command: where it runs, and the files it clearly writes.
+    """(words, folder, known, targets, files) for each part of a shell command.
+
+    folder is where it runs, as far as that is known. targets is what it sends output to, as written. files are the paths it
+    clearly writes.
 
     A wrong refusal is worse than a missed one, which the commit still catches. So when anything is unclear, there are no files.
     """
@@ -201,7 +227,7 @@ def parts_of(command, cwd, tool):
             text = text[2:-1]
         return "\ue000" + text.translate(HIDE)
 
-    command = LITERAL[tool].sub(hide, HEREDOC.sub(r"\4\n", command.replace("\r\n", "\n")))
+    command = LITERAL[tool].sub(hide, HEREDOC.sub(r"\4\n", command))
     clear = clear and not re.search(r"['\"]|(?<!<)<<(?!<)", command)  # a quote or a heredoc that doesn't close
     folder, known, outer = Path(cwd), True, []
     words, names, redirect = [], [], ""
@@ -219,10 +245,11 @@ def parts_of(command, cwd, tool):
             continue
         while words and (re.match(r"\w+=", words[0]) or words[0] in ("then", "do", "else", "!", "{", "time", "command", "sudo", "if")):
             words = words[1:]
+        targets = names[:]
         names += files_of(words) if words else []
         # After a cd that can't be followed, only a full path says where a file is.
         files = [path_from(folder, n) for n in names if known or FULL.match(n)] if clear else []
-        yield words, folder, [path for path in files if path]
+        yield words, folder, known, targets, [path for path in files if path]
         if words and words[0].lower() in ("cd", "chdir", "pushd", "set-location", "push-location"):
             name = next((w for w in words[1:] if w == "-" or not w.startswith("-")), "~")
             target = None if name == "-" or re.search(r"[*?]", name) else path_from(folder, name)
@@ -237,36 +264,190 @@ def parts_of(command, cwd, tool):
         words, names, redirect = [], [], ""
 
 
-def file_guides(command):
-    """Guides for the kinds of files that a shell command names."""
-    names = re.findall(r"[\w./-]*(?:\w\.\w+|\.env\b)", command)
-    return {guide for guide in FILES if any(covers(guide, name) for name in names)}
+def reads(words):
+    """Whether this command surely changes none of the files it names."""
+    tool = os.path.basename(words[0]) if words else ""
+    if tool == "git":
+        return git_verb(words)[0] in GIT_READERS
+    return tool in READERS or tool == "sed" and not any(re.match(r"-[a-zA-Z]*i|--in-place", w) for w in words)
 
 
-def edit_guides(path):
-    """The guides that a change to this file needs, as {guide: project}. Its own project decides, not the current folder."""
+def runs_on_found(words):
+    """What find or xargs runs on files that the command doesn't name, or []."""
+    tool = os.path.basename(words[0]) if words else ""
+    if tool == "find":
+        at = next((i for i, w in enumerate(words) if w in ("-exec", "-execdir", "-ok", "-okdir", "-delete")), None)
+        return [] if at is None else words[at:] if words[at] == "-delete" else words[at + 1:]
+    if tool == "xargs":
+        rest = words[1:]
+        while rest and rest[0].startswith("-"):
+            rest = rest[2:] if rest[0] in ("-n", "-I", "-P", "-d", "-L", "-s", "-a", "-E") else rest[1:]
+        return rest
+    return []
+
+
+def names_in(text):
+    """(name, clear) for what looks like a file in this text. It isn't clear when the name starts with something unknown."""
+    if len(text) < 300 and "\n" not in text:  # the whole word: it can have spaces or a *
+        yield text, not re.search(r"[$`{]", text)
+    for found in NAME.finditer(text):
+        name, before = found[0], text[max(found.start() - 1, 0):found.start()]
+        yield name, before != "$" and not (before in ("}", "`", ")") and name.startswith("/"))
+        if name.startswith(("a/", "b/")):  # in a patch
+            yield name[2:], True
+
+
+def committed_names(args):
+    """The files named in the arguments of git commit. A message is no file."""
+    names, skip = [], False
+    for arg in args:
+        if not skip and not arg.startswith("-"):
+            names.append(arg)
+        skip = not skip and bool(re.match(r"(-[a-zA-Z]*[mFCct]|--(message|file|author|date|template|trailer|reuse-message|reedit-message|fixup|squash))$", arg))
+    return names
+
+
+def state_of(path):
+    """Changes when the file does. Git compares the same two things before it looks inside a file."""
+    paths = [path]
+    if re.search(r"[*?]", str(path)):
+        paths = sorted(glob.iglob(str(path).replace("[", "[[]")))
+    states = []
+    for each in paths:
+        try:
+            found = os.stat(each)
+            states.append(f"{found.st_mtime_ns}.{found.st_size}")
+        except (OSError, ValueError):
+            states.append("")
+    return " ".join(states)
+
+
+def watch(event, command, parts):
+    """Note the files that a command names, and how they are now. At the commit, only the ones that changed count.
+
+    So nobody has to know which commands only read. A file counts at once when it is given to Git for the commit, or when the
+    commit is in this same command, because then nothing can be compared. A name that can't be worked out counts too.
+    """
+    seen, guesses = {}, {}
+
+    def kinds(name):
+        return {guide for guide in FILES if covers(guide, name)}
+
+    def add(text, folder, known, counts=False, reading=False):
+        for name, clear in names_in(text):
+            if name.startswith("//"):  # a web address
+                continue
+            path = path_from(folder, name) if clear and (known or FULL.match(name)) else None
+            if path:
+                root = project_of(path.parent)
+                if root and path not in seen and kinds(path.relative_to(root).as_posix()):
+                    seen[path] = state_of(path)
+                if counts and path in seen:
+                    seen[path] = None
+            elif not reading:
+                guesses.setdefault(folder, set()).update(kinds(name))
+
+    commits = [i for i, part in enumerate(parts) if part[0] and kind_of(part[0]) == "commit"]
+    for i, (words, folder, known, targets, _) in enumerate(parts):
+        kind, given = kind_of(words) if words else None, words
+        verb, args = git_verb(words) if words and os.path.basename(words[0]) == "git" else ("", [])
+        if verb and "-C" in words[:-1]:
+            folder = path_from(folder, words[words.index("-C") + 1]) or folder
+        reading, counts = reads(words), verb in ("add", "stage", "mv", "rm", "commit")
+        if kind:  # the rest is a title, a message or a name
+            given = committed_names(args) if kind == "commit" else []
+        for word in given:
+            add(word, folder, known, counts or not reading and i < max(commits, default=-1), reading)
+        for target in targets:
+            add(target, folder, known)
+        if (program := runs_on_found(words)) and not reads(program):
+            for word in (w for part in parts for w in part[0]):
+                guesses.setdefault(folder, set()).update(kinds(word.split("=")[-1]))
+    places = dict.fromkeys((part[1], part[2]) for part in parts)
+    for found in HEREDOC.finditer(command):
+        # Text for a file or a message counts for nothing. Given to any other program, it can be code that writes the files it names.
+        line = command[:found.start()].rsplit("\n", 1)[-1]
+        if found["body"] and not re.search(r"\b(cat|tee|git|gh|glab)\b(?! apply)", line):
+            for folder, known in places:
+                add(found["body"], folder, known, counts=bool(commits))
+    for folder, known in places:  # what is left, such as F=a.py: it only counts if the file changes
+        add(command, folder, known, reading=True)
+
+    noted = watched(event)
+    lines = [json.dumps({"path": str(p), "state": state}) for p, state in seen.items() if p not in noted or state is None]
+    lines += [json.dumps({"folder": str(f), "guides": sorted(guides)}) for f, guides in guesses.items() if guides and project_of(f)]
+    note(session_file(event), lines)
+
+
+def records(event):
+    for line in sorted(lines_of(session_file(event))):
+        try:
+            record = json.loads(line)
+        except ValueError:  # written by an older hook
+            continue
+        if isinstance(record, dict):
+            yield record
+
+
+def watched(event):
+    """{path: state when first named}. None when the file counts whatever its state."""
+    found = {}
+    for record in records(event):
+        if "path" in record:
+            path = Path(record["path"])
+            found[path] = None if record["state"] is None or found.get(path, "") is None else record["state"]
+    return found
+
+
+def due_at_commit(event, root):
+    """The guides for the files of this project that commands in this session changed."""
+    need = {}
+    for path, state in watched(event).items():
+        if state is None or state_of(path) != state:
+            need.update(edit_guides(path, root))
+    for record in records(event):
+        if "folder" in record and same(project_of(Path(record["folder"])), root):
+            need.update({g: root for g in guides_of(Path(record["folder"]), root) if g in record["guides"]})
+    return need
+
+
+def same(one, other):
+    try:
+        return one == other or bool(one) and os.path.samefile(one, other)
+    except OSError:
+        return False
+
+
+def edit_guides(path, only=None):
+    """The guides that a change to this file needs, as {guide: project}. Its own project decides, not the current folder.
+
+    With only, a file of another project than that one needs nothing.
+    """
     root = project_of(path.parent) if path.is_absolute() else None
-    return {g: root for g in guides_of(root) if covers(g, path.relative_to(root).as_posix())} if root else {}
+    if not root or only and not same(root, only):
+        return {}
+    return {g: root for g in guides_of(path.parent, root) if covers(g, path.relative_to(root).as_posix())}
 
 
 def wanted(event):
     """The guides this action needs, as {guide: project}."""
     data, need = event.get("tool_input") or {}, {}
     if event["tool_name"] in ("Bash", "PowerShell"):
-        command = data.get("command", "")
-        # Not every command shows that it writes a file, so the guides for the files it names are also due at the commit. Asking
-        # Git instead would run programs that the project's own Git settings name, before the user has approved anything.
-        note(session_file(event), file_guides(command))
-        for words, folder, files in parts_of(command, event["cwd"], event["tool_name"]):
+        command = data.get("command", "").replace("\r\n", "\n")
+        parts = list(parts_of(command, event["cwd"], event["tool_name"]))
+        # Not every command shows that it writes a file, so files it names are also checked at the commit. Asking Git what
+        # changed would run programs that the project's own Git settings name, before the user has approved anything.
+        watch(event, command, parts)
+        for words, folder, _, _, files in parts:
             for path in files:
                 need.update(edit_guides(path))
             if not words or not (kind := kind_of(words)):
                 continue
             if os.path.basename(words[0]) == "git" and "-C" in words[:-1]:
                 folder = path_from(folder, words[words.index("-C") + 1]) or folder
-            root = project_of(folder)
-            due = lines_of(session_file(event)) if kind == "commit" else set()
-            need.update({g: root for g in (guides_of(root) if root else []) if kind in COMMANDS.get(g, ()) or g in due})
+            if root := project_of(folder):
+                need.update(due_at_commit(event, root) if kind == "commit" else {})
+                need.update({g: root for g in guides_of(root, root) if kind in COMMANDS.get(g, ())})
         return need
     return edit_guides(Path((data.get("file_path") or data.get("notebook_path") or "").replace("\\", "/")))
 
@@ -289,13 +470,13 @@ def session_file(event):
 
 def lines_of(path):
     try:
-        return set(path.read_text(encoding="utf-8").split())
+        return set(path.read_text(encoding="utf-8").splitlines())
     except OSError:
         return set()
 
 
-def note(path, guides):
-    new = set(guides) - lines_of(path)
+def note(path, lines):
+    new = set(lines) - lines_of(path)
     if not new:
         return
     STATE.mkdir(parents=True, exist_ok=True)
@@ -303,7 +484,7 @@ def note(path, guides):
         if time.time() - old.stat().st_mtime > 30 * 86400:
             old.unlink(missing_ok=True)
     with path.open("a", encoding="utf-8") as f:
-        f.write("".join(guide + "\n" for guide in sorted(new)))
+        f.write("".join(line + "\n" for line in sorted(new)))
 
 
 def remember(event, skill):

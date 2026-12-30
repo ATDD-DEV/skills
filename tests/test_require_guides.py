@@ -218,21 +218,13 @@ class TestCommands(Base):
         self.assertEqual(self.refused("Bash", "sed -i s/0/1/ shop/models.py && git commit -qam x", session="one"), ["django", "task-workflow"])
         self.assertEqual(self.refused("Bash", "cat > shop/views.py <<'E'\nx = 1\nE", agent_id="helper"), ["django"])
         self.load("django-style-guide", agent_id="helper")
+        self.assertEqual(self.refused("Bash", "git commit -m x"), [])  # nothing was written yet
         self.assertEqual(self.refused("Bash", "cat > shop/views.py <<'E'\nx = 1\nE", agent_id="helper"), [])
+        self.write(self.project / "shop/views.py", "x = 1")
         self.assertEqual(self.refused("Bash", "git switch -c fix/1-a"), [])
         self.assertEqual(self.refused("Bash", "git add -A && git commit -m x"), ["django"])
         self.load("django-style-guide")
         self.assertEqual(self.refused("Bash", "git add -A && git commit -m x"), [])
-
-    def test_a_commit_covers_what_the_hook_does_not_recognise(self):
-        self.load("task-workflow-style-guide")
-        for number, command in enumerate(("python3 make_files.py", "cp a.txt shop/report.py", "F=shop/report.py; echo x > $F", "git apply <<'E'\n+++ b/shop/report.py\nE",
-                                          "perl -pi -e s/1/2/ shop/report.py", "bash -c 'echo x > shop/report.py'")):
-            with self.subTest(command):
-                session = f"s-{number}"
-                self.load("task-workflow-style-guide", session=session)
-                self.assertEqual(self.refused("Bash", command, session=session), [])
-                self.assertEqual(self.refused("Bash", "git add -A && git commit -m x", session=session), ["django"])
 
     def test_starts_no_other_program(self):
         # The hook runs before the user has approved the command, perhaps in a clone of someone else's project. Any program
@@ -251,6 +243,153 @@ class TestCommands(Base):
         for command, guides in (("git tag -a v1 -m x", ["release-version"]), ("git tag v1", ["release-version"]), ("gh release create v1", ["release-version"]),
                                 ("git tag -l 'v*'", []), ("git tag -d v1", []), ("git tag --sort=-v:refname", []), ("git commit -m x", [])):
             self.assertEqual(self.refused("Bash", command, cwd=other), guides, command)
+
+
+class TestFolders(Base):
+    """A folder can have a line of its own. The nearest one decides."""
+
+    def setUp(self):
+        super().setUp()
+        self.write(self.claude / "skills/security-style-guide/SKILL.md", "x")
+        self.shop = self.make("shop", "- Style guides: django, security, task-workflow\n")
+
+    def asks(self, name, session=None):
+        """What Write, Edit and a shell command ask for. It must be the same."""
+        path = self.shop / name
+        found = [self.refused("Write", path, session=session or name), self.refused("Edit", path, session=session or name),
+                 self.refused("Bash", f"echo x > {name}", cwd=self.shop, session=session or name)]
+        self.assertEqual(found, [found[0]] * 3)
+        return found[0]
+
+    def test_a_folder_without_guides(self):
+        self.write(self.shop / "scripts/spikes/CLAUDE.md", "- Style guides: none\n")
+        for name in ("scripts/spikes/try.py", "scripts/spikes/deep/er/try.py"):
+            self.assertEqual(self.asks(name), [], name)
+        for name in ("scripts/other.py", "scripts/spikes.py", "a.py"):
+            self.assertEqual(self.asks(name), ["django", "security"], name)
+
+    def test_a_folder_that_keeps_one(self):
+        for number, line in enumerate(("- Style guides: security-style-guide", "**Style guide:** `security`  <!-- throwaway -->")):
+            self.write(self.shop / f"spikes{number}/AGENTS.md", line + "\n")
+            self.assertEqual(self.asks(f"spikes{number}/try.py"), ["security"])
+
+    def test_the_nearest_line_decides(self):
+        self.write(self.shop / "a/CLAUDE.md", "- Style guides: none\n")
+        self.write(self.shop / "a/b/CLAUDE.md", "- Style guides: django\n")
+        self.write(self.shop / "a/b/c/CLAUDE.md", "# Nothing about it\n")
+        self.assertEqual([self.asks(n) for n in ("a/x.py", "a/b/x.py", "a/b/c/x.py")], [[], ["django"], ["django"]])
+
+    def test_a_line_about_something_else_changes_nothing(self):
+        for number, line in enumerate(("Style guide: see docs/style.md", "- Style guide: PEP 8", "Style guides: none of these apply, really")):
+            self.write(self.shop / f"f{number}/CLAUDE.md", line + "\n")
+            self.assertEqual(self.asks(f"f{number}/x.py"), ["django", "security"], line)
+
+    def test_commits_branches_and_requests_still_ask(self):
+        self.write(self.shop / "spikes/CLAUDE.md", "- Style guides: none\n")
+        for command in ("git commit -m x", "git switch -c fix/1-a", "gh pr create", "git add spikes/try.py && git commit -m x"):
+            for cwd in (self.shop, self.shop / "spikes"):
+                self.assertEqual(self.refused("Bash", command.replace("spikes/", "") if cwd != self.shop else command, cwd=cwd, session="s2"), ["task-workflow"], command)
+        self.assertEqual(self.refused("Bash", "git add spikes/try.py other.py && git commit -m x", cwd=self.shop, session="s3"), ["django", "security", "task-workflow"])
+
+    def test_a_whole_project_without_guides(self):
+        self.assertEqual(self.refused("Edit", self.make("none", "- Style guides: none\n") / "a.py"), [])
+
+
+class TestCommit(Base):
+    """A commit asks for the guides of the files that commands in this session changed, in this project."""
+
+    def setUp(self):
+        super().setUp()
+        self.view = self.write(self.project / "shop/views.py", "x = 1\n")
+        self.other = self.make("other", "- Style guides: django\n")
+        self.plain = self.make("plain", "")
+        self.number = 0
+
+    def after(self, command, change=None, commit="git add -A && git commit -m x", cwd=None, tool="Bash", where=None):
+        """What a commit asks for, after Claude ran this command and it did this change."""
+        self.number += 1
+        session = f"n{self.number}"
+        self.load("task-workflow-style-guide", session=session)
+        self.assertEqual(self.refused(tool, command, session=session, cwd=cwd), [], "the command itself")
+        if change:
+            change()
+        return self.refused("Bash", commit, session=session, cwd=where)
+
+    def grow(self, path=None):
+        path = path or self.view
+        return lambda: self.write(path, (path.read_text(encoding="utf-8") if path.exists() else "") + "y = 2\n")
+
+    def test_a_file_that_did_not_change_does_not_count(self):
+        for command in ("cat shop/views.py", "grep -n x shop/views.py", "head shop/views.py | sort", "ls shop/*.py", "git diff shop/views.py", "git log -- shop/views.py",
+                        "cat > notes.txt <<'E'\nsee shop/views.py\nE", "cat < shop/views.py > notes.txt", "sed -n 1,5p shop/views.py", "find . -name '*.py'",
+                        # nobody has to list these as commands that only read
+                        "python3 -m pytest shop/views.py", "ruff check shop/views.py", "frob shop/views.py", "python3 manage.py test", "awk 1 shop/views.py",
+                        "find . -name '*.py' -exec grep -l x {} +", "find . -name '*.py' | xargs -n 1 wc -l", "cat $D/views.py", "curl -s https://example.com/a.py",
+                        "gh issue create --title 'views.py is slow'", "git switch -c fix/views.py"):
+            with self.subTest(command):
+                if "switch" in command or "gh " in command:
+                    self.assertEqual(self.after(command.replace("git switch -c", "echo")), [])
+                else:
+                    self.assertEqual(self.after(command), [])
+
+    def test_a_file_that_changed_counts_whatever_changed_it(self):
+        self.view.with_name("old.txt").write_text("x", encoding="utf-8")
+        for command in ("frob shop/views.py", "perl -pi -e s/1/2/ shop/views.py", "bash -c 'echo x > shop/views.py'", "F=shop/views.py; echo x >> $F", "ruff format shop/*.py",
+                        "python3 - <<'E'\nopen('shop/views.py', 'a').write('x')\nE", "git apply <<'E'\n--- a/shop/views.py\n+++ b/shop/views.py\nE", "cd shop && frob views.py",
+                        f"frob '{self.view}'", f"cat '{self.view}'; make"):
+            with self.subTest(command):
+                self.assertEqual(self.after(command, self.grow()), ["django"])
+        for name, change in (("shop/new.py", self.grow(self.project / "shop/new.py")), ("shop/moved.py", lambda: (self.project / "shop/old.txt").rename(self.project / "shop/moved.py")),
+                             ("shop/views.py", self.view.unlink)):
+            self.assertEqual(self.after(f"frob {name}", change), ["django"], name)
+
+    def test_the_state_from_before_the_first_command_counts(self):
+        self.load("task-workflow-style-guide")
+        self.refused("Bash", "frob shop/views.py")
+        self.grow()()
+        self.refused("Bash", "cat shop/views.py")
+        self.assertEqual(self.refused("Bash", "git commit -am x"), ["django"])
+
+    def test_names_that_cannot_be_worked_out_count(self):
+        for command in ("frob $D/views.py", "echo x > $F.py", "echo x > \"$(pwd)/a.py\"", "cd \"$D\" && frob views.py", "find . -name '*.py' -delete", "find . -name '*.py' -exec sed -i s/1/2/ {} +",
+                        "grep -rl x --include='*.py' . | xargs sed -i s/1/2/", "python3 - <<'E'\nopen(f'{d}/a.py', 'w')\nE", "perl -pi -e s/1/2/ {a,b}.py"):
+            with self.subTest(command):
+                self.assertEqual(self.after(command), ["django"])
+
+    def test_files_given_to_git_count(self):
+        for command in ("git add shop/views.py", "git rm -q shop/views.py", "git mv shop/views.py shop/v.py", "git -C shop add views.py"):
+            self.assertEqual(self.after(command, commit="git commit -m x"), ["django"], command)
+        for commit, guides in (("git commit -m x shop/views.py", ["django"]), ("git add shop/views.py && git commit -m x", ["django"]), ("frob shop/views.py; git commit -am x", ["django"]),
+                               ("git commit -m shop/views.py", []), ("git commit -am 'Fix shop/views.py'", []), ("git diff shop/views.py && git commit -m x", []),
+                               ("git commit -F - <<'E'\nFix shop/views.py\nE", []), ("cat > m.txt <<'E'\nFix shop/views.py\nE\ngit commit -F m.txt", []),
+                               ("git commit -m \"$(cat <<'E'\nFix shop/views.py\nE\n)\"", []), ("git commit -m x; frob shop/views.py", []),
+                               ("python3 - <<'E'\nopen('shop/views.py', 'a')\nE\ngit commit -am x", ["django"])):
+            with self.subTest(commit):
+                self.assertEqual(self.after("ls", commit=commit), guides)
+
+    def test_only_files_of_the_project_that_is_committed(self):
+        theirs = self.write(self.other / "app.py", "x")
+        frob = f"frob '{theirs}'"
+        self.assertEqual(self.after(frob, self.grow(theirs)), [])
+        for commit, where in (("git commit -m x", self.other), (f"cd '{self.other}' && git commit -m x", None), (f"git -C '{self.other}' commit -m x", None)):
+            self.assertEqual(self.after(frob, self.grow(theirs), commit, where=where), ["django"], commit)
+        for command in (f"cd '{self.other}' && frob app.py", f"git -C '{self.other}' add app.py", f"cd '{self.other}' && frob $D/a.py"):
+            self.assertEqual(self.after(command, self.grow(theirs)), [], command)
+            self.assertEqual(self.after(command, self.grow(theirs), where=self.other), ["django"], command)
+        sed = f"sed -i s/1/2/ '{self.plain}/app.py'"  # a project that names no guide
+        self.assertEqual(self.after(sed, self.grow(self.plain / "app.py")), [])
+        self.assertEqual(self.after(sed, self.grow(self.plain / "app.py"), where=self.plain), [])
+
+    def test_the_line_of_the_folder_counts_here_too(self):
+        self.write(self.project / "spikes/CLAUDE.md", "- Style guides: none\n")
+        self.assertEqual(self.after("frob spikes/try.py", self.grow(self.project / "spikes/try.py")), [])
+        self.assertEqual(self.after("git add spikes/try.py"), [])
+
+    def test_a_record_of_the_older_hook(self):
+        self.load("task-workflow-style-guide")
+        for path in (self.tmp / "home/.cache/claude-style-guides").iterdir():
+            self.write(path.with_name("s1.files"), "django\nsecurity\n")
+        self.assertEqual(self.refused("Bash", "git commit -m x"), [])
 
 
 class TestShellWrites(Base):
@@ -334,7 +473,8 @@ class TestShellWrites(Base):
         self.assertEqual(self.refused("Bash", f"cd '{project}' && git commit -m x", cwd=plain, session="s2"), ["task-workflow"])
 
     def test_a_long_command_takes_no_time(self):
-        for command in ('"$(' * 5000, "\"$(x) " * 5000, "cat <<E " * 5000, "'\"" * 5001, "echo '" + "x > y " * 50000 + "' > a.txt", "[[ " * 5000, "(" * 20000):
+        for command in ('"$(' * 5000, "\"$(x) " * 5000, "cat <<E " * 5000, "'\"" * 5001, "echo '" + "x > y " * 50000 + "' > a.txt", "[[ " * 5000, "(" * 20000,
+                        "echo " + "x" * 200000, "x." * 50000, "a/" * 5000 + "b.py", "cat <<'E'\n" + "".join(f"shop/f{i}.py\n" for i in range(3000)) + "E"):
             with self.subTest(command[:10]):
                 start = time.monotonic()
                 self.refused("Bash", command)

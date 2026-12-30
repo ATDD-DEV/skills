@@ -202,6 +202,14 @@ by its full name. If the line has short names, such as `django`, replace them. I
 - Style guides: django-style-guide, task-workflow-style-guide
 ```
 
+A folder can have a [line of its own](#other-guides-for-one-folder). Never add one unless the person asks for it. When you remove
+a guide, take it out of those lines too, and write `none` where no guide is left. For "Uninstall", delete those lines. This lists
+the files that can have one:
+
+```bash
+git -C PROJECT ls-files --cached --others --exclude-standard -- "*/CLAUDE.md" "*/AGENTS.md"
+```
+
 ## Good to know
 
 - **Everyone who can read the project can read the guides**, clients included.
@@ -224,9 +232,24 @@ refused until Claude has loaded the guide, once per session.
 - **Nobody needs Python for the hook.** With Python 3.9 or later, Claude is stopped until it has loaded the guide. Without it,
   or on Windows without Git Bash, nothing is ever blocked: Claude only gets a reminder at the start of a session.
 - Claude Code asks each person once whether they trust the folder. The hook runs only after that.
-- A shell command that clearly writes a file is refused like an edit: `> file`, `>> file`, `tee file` and `sed -i`. Any other way
-  to change a file, such as a script, `cp` or a path in a variable, is checked at the commit, and only if the command names the
-  file.
+- A shell command that clearly writes a file is refused like an edit: `> file`, `>> file`, `tee file` and `sed -i`.
+- Any other command is checked at the commit. The files it named count if they have changed since then, so reading a file asks for
+  nothing. A name that the hook can't work out, such as `$DIR/views.py`, counts too. A file that no command named, such as one
+  that a script made, does not.
+- A commit asks only for the guides of files in the project that is committed.
+
+### Other guides for one folder
+
+The nearest line decides. So a folder can ask for other guides than the rest of the project, or for none: give it a `CLAUDE.md`
+or `AGENTS.md` with a line of its own. For example, in `scripts/spikes/CLAUDE.md`, for throwaway scripts:
+
+```markdown
+- Style guides: security-style-guide
+```
+
+- It replaces the project's line for the files in that folder and in the folders below it. `none` stands for no guide.
+- Think twice before you leave out `security-style-guide`: a throwaway script can still hold a password or reach real data.
+- Commits, branches, requests, tags and issues always follow the line in the project's top folder.
 
 ## Remove an install on your computer
 
