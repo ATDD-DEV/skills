@@ -24,7 +24,18 @@
   Claude had to load all of them before the first change (#60).
 - `/atdd-skills:update` also updates the hook when only its settings changed, such as this reminder (#60).
 - The hook finds the right project for a commit after `cd ..`, after a `cd` inside `( )`, and on Windows after `cd /c/...` (#57).
-- The hook no longer hangs on a command with a very long word, such as an image as text (#58).
+- The hook no longer hangs on a command with a very long word, such as an image as text (#58), and answers sooner when `CLAUDE.md`
+  has thousands of blank lines (#65).
+- The hook works when `CLAUDE.md` starts with a byte order mark, which some editors on Windows add. Before, it could do nothing in
+  the whole project, without a word (#67).
+- The guides can also be a list below `Style guides:`. Before, the hook ignored such a list (#66).
+- Reading a file with PowerShell, such as `Get-Content shop\views.py`, no longer asks for its guide at the commit (#68).
+
+### Security
+
+- On Windows, the hook no longer looks at a file on a network share before you have approved the edit, unless Claude Code runs on
+  that share. Before, an edit of `\\server\share\a.py` made Windows contact that server, and could send it your login name and a hash
+  of your password. Update the hook in each project with `/atdd-skills:update`.
 
 ## v0.1.1 - 2026-12-28
 

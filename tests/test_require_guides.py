@@ -124,6 +124,27 @@ class TestEdits(Base):
     def test_accents_and_arabic_in_the_path(self):
         self.assertEqual(self.refused("Edit", self.make("reçu الطلب", "- Style guides: django\n") / "a.py"), ["django"])
 
+    def test_a_byte_order_mark(self):
+        """Some editors on Windows, and PowerShell 5.1, put one at the start of a file."""
+        self.assertEqual(self.refused("Edit", self.make("marked", "\ufeff- Style guides: django\n") / "a.py"), ["django"])
+        self.write(self.project / "spikes/CLAUDE.md", "\ufeff- Style guides: none\n")
+        self.assertEqual(self.refused("Edit", self.project / "spikes/a.py"), [])
+
+    def test_the_guides_in_a_list_below_the_line(self):
+        for number, text in enumerate(("Style guides:\n\n- django-style-guide\n- changelog\n", "**Style guides:**\n* `changelog`  <!-- x -->\n* django\n",
+                                       "- Style guides:\n  - django\n\n  - changelog\n- Tests: pytest\n", "Style guides:\ndjango, changelog\n")):
+            shop = self.make(f"list-{number}", text)
+            with self.subTest(text):
+                self.assertEqual([self.refused("Edit", shop / name) for name in ("a.py", "CHANGELOG.md", "a.txt")], [["django"], ["changelog"], []])
+
+    @unittest.skipUnless(os.name == "nt", "only Windows logs in to a server because of a path")
+    def test_a_file_on_a_network_share_is_not_looked_at(self):
+        """The user hasn't approved the edit yet. A path with \\\\?\\ in front stands in for a share, so that this test calls nobody."""
+        share = "\\\\?\\" + str(self.project)
+        for path in (share + "\\a.py", share.replace("\\", "/") + "/a.py"):
+            self.assertEqual(self.refused("Edit", path), [], path)
+            self.assertEqual(self.refused("Edit", path, cwd=share), ["django"], path)  # the project itself is on the share
+
     def test_agents_md_and_worktree(self):
         other = self.make("other", "**Style guides:** Django\n", file="AGENTS.md")
         self.assertEqual(self.refused("Edit", other / "a.py"), ["django"])
@@ -307,6 +328,16 @@ class TestFolders(Base):
             self.write(self.shop / f"f{number}/CLAUDE.md", line + "\n")
             self.assertEqual(self.asks(f"f{number}/x.py"), ["django", "security"], line)
 
+    def test_a_line_with_nothing_on_it_never_switches_guides_off(self):
+        for number, text in enumerate(("Style guides:\n", "**Style guides:**  <!-- later -->\n", "- Style guides: \n- Tests: none\n", "Style guides:\n\n- Use tabs\n- none of Black\n")):
+            self.write(self.shop / f"e{number}/CLAUDE.md", text)
+            self.assertEqual(self.asks(f"e{number}/x.py"), ["django", "security"], text)
+
+    def test_a_list_below_the_line(self):
+        for number, (text, guides) in enumerate((("Style guides:\n\n- django-style-guide\n", ["django"]), ("- Style guides:\n  - none\n- Tests: x\n", []))):
+            self.write(self.shop / f"l{number}/CLAUDE.md", text)
+            self.assertEqual(self.asks(f"l{number}/x.py"), guides, text)
+
     def test_commits_branches_and_requests_still_ask(self):
         self.write(self.shop / "spikes/CLAUDE.md", "- Style guides: none\n")
         for command in ("git commit -m x", "git switch -c fix/1-a", "gh pr create", "git add spikes/try.py && git commit -m x"):
@@ -389,6 +420,28 @@ class TestCommit(Base):
                                ("python3 - <<'E'\nopen('shop/views.py', 'a')\nE\ngit commit -am x", ["django"])):
             with self.subTest(commit):
                 self.assertEqual(self.after("ls", commit=commit), guides)
+
+    def test_reading_in_powershell_asks_for_nothing(self):
+        for command in ("Get-Content shop\\views.py", "gc shop\\views.py -Raw", "GET-CONTENT shop/views.py | Select-String x", "Get-ChildItem -Recurse -Filter *.py", "gci shop/*.py | Select-Object Name",
+                        "Test-Path shop\\views.py", "$text = Get-Content shop\\views.py", "Get-ChildItem *.py | ForEach-Object { $_.Name }", "dir *.py | % { Get-Content $_ }", "dir *.py | % { (Get-Content $_).Length }",
+                        "(Get-ChildItem shop/*.py).Count", "$m = @'\nFix shop/views.py\n'@"):
+            with self.subTest(command):
+                self.assertEqual(self.after(command, tool="PowerShell"), [])
+                self.assertEqual(self.after("ls", commit="ls"), [])
+                self.number += 1
+                self.load("task-workflow-style-guide", session=f"p{self.number}")
+                self.assertEqual(self.refused("PowerShell", command + "; git commit -m docs", session=f"p{self.number}"), [])
+        for command in ("Get-Content $dir\\views.py", "Select-String -Path \"$root\\*.py\" -Pattern foo"):
+            self.assertEqual(self.after(command, tool="PowerShell"), [], command)
+
+    def test_changing_in_powershell_still_counts(self):
+        for command in ("Set-Content shop\\views.py x", "(Get-Content shop\\views.py) -replace 'a', 'b' | Set-Content shop\\views.py", "$x = frob shop\\views.py"):
+            with self.subTest(command):
+                self.assertEqual(self.after(command, self.grow(), tool="PowerShell"), ["django"])
+        for command in ("Get-ChildItem -Recurse -Filter *.py | Remove-Item", "gci -r *.py | % { Set-Content $_ x }", "gci -r *.py | ForEach-Object -Process { Set-Content $_ x }", "dir *.py | ForEach-Object { (Get-Content $_) -replace 'a', 'b' | Set-Content $_ }",
+                        "Get-ChildItem *.py | Where-Object Length | ForEach-Object {ruff format $_}", "dir *.py | % { $_.Delete() }", "Set-Content $dir\\views.py x"):
+            with self.subTest(command):  # what changes doesn't show in the command
+                self.assertEqual(self.after(command, tool="PowerShell"), ["django"])
 
     def test_only_files_of_the_project_that_is_committed(self):
         theirs = self.write(self.other / "app.py", "x")
@@ -497,11 +550,22 @@ class TestShellWrites(Base):
 
     def test_a_long_command_takes_no_time(self):
         for command in ('"$(' * 5000, "\"$(x) " * 5000, "cat <<E " * 5000, "'\"" * 5001, "echo '" + "x > y " * 50000 + "' > a.txt", "[[ " * 5000, "(" * 20000,
-                        "echo " + "x" * 200000, "x." * 50000, "a/" * 5000 + "b.py", "cat <<'E'\n" + "".join(f"shop/f{i}.py\n" for i in range(3000)) + "E"):
+                        "echo " + "x" * 200000, "x." * 50000, "a/" * 5000 + "b.py", "; ".join(f"cd d{i}; frob f{i}.py" for i in range(300)), "; ".join(f"cd /d{i}; F=f{i}.py" for i in range(1000)),
+                        "cat <<'E'\n" + "".join(f"shop/f{i}.py\n" for i in range(3000)) + "E"):
             with self.subTest(command[:10]):
                 start = time.monotonic()
                 self.refused("Bash", command)
                 self.assertLess(time.monotonic() - start, 5)  # Claude Code stops the hook after 15 seconds
+
+
+class TestLongFiles(Base):
+    def test_many_blank_lines_take_no_time(self):
+        for text, guides in (("# Shop" + "\n" * 50000 + "text\n", []), ("\n" * 50000 + "- Style guides: django\n", ["django"]), ("Style guides:" + "\n" * 50000, []), ("Style guides:\n- a" + "\n" * 50000 + "x", []),
+                             ("- Style guides:" + " " * 50000 + "\n", [])):
+            self.write(self.project / "CLAUDE.md", text)
+            start = time.monotonic()
+            self.assertEqual(self.refused("Edit", self.project / "a.py"), guides, text[:30].strip())
+            self.assertLess(time.monotonic() - start, 5)
 
 
 class TestInProject(Base):
