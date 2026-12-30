@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The hook now also refuses a shell command that clearly writes a file (`>`, `>>`, `tee` or `sed -i`) until Claude has loaded the
+  guide for that file. Before, Claude was only stopped at the commit, when the code was already written. Run
+  `/atdd-skills:update` in each project to get the new hook (#57).
+- The hook finds the right project for a commit after `cd ..`, after a `cd` inside `( )`, and on Windows after `cd /c/...` (#57).
+
 ## v0.1.1 - 2026-12-28
 
 ### Fixed
