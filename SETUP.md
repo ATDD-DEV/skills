@@ -224,7 +224,9 @@ refused until Claude has loaded the guide, once per session.
 - **Nobody needs Python for the hook.** With Python 3.9 or later, Claude is stopped until it has loaded the guide. Without it,
   or on Windows without Git Bash, nothing is ever blocked: Claude only gets a reminder at the start of a session.
 - Claude Code asks each person once whether they trust the folder. The hook runs only after that.
-- Files changed by a shell command are checked at the commit, not before, and only if the command names them.
+- A shell command that clearly writes a file is refused like an edit: `> file`, `>> file`, `tee file` and `sed -i`. Any other way
+  to change a file, such as a script, `cp` or a path in a variable, is checked at the commit, and only if the command names the
+  file.
 
 ## Remove an install on your computer
 

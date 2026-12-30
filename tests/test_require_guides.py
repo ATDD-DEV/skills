@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -57,7 +58,7 @@ class Base(unittest.TestCase):
 
     def refused(self, tool, value, **kw):
         """The guides Claude is told to load, or [] when the action goes ahead."""
-        key = "command" if tool == "Bash" else "file_path"
+        key = "command" if tool in ("Bash", "PowerShell") else "file_path"
         reply = self.hook("PreToolUse", tool_name=tool, tool_input={key: str(value)}, **kw).get("hookSpecificOutput", {})
         if not reply:
             return []
@@ -208,16 +209,30 @@ class TestCommands(Base):
             self.assertEqual(self.refused("Bash", command, cwd=plain), ["task-workflow"], command)
         self.assertEqual(self.refused("Bash", f"cd '{plain}' && git commit -m x"), [])
         self.assertEqual(self.refused("Bash", 'cd "$DIR" && git commit -m x'), ["task-workflow"])  # unknown folder: the current one counts
+        self.assertEqual(self.refused("Bash", "cd .. && git commit -m x"), [])
+        self.assertEqual(self.refused("Bash", f"(cd '{plain}' && ls); git commit -m x"), ["task-workflow"])
 
     def test_a_commit_covers_files_changed_from_the_shell(self):
         self.load("task-workflow-style-guide")
         self.assertEqual(self.refused("Bash", "sed -i s/a/b/ notes.txt && git commit -am x"), [])
         self.assertEqual(self.refused("Bash", "sed -i s/0/1/ shop/models.py && git commit -qam x", session="one"), ["django", "task-workflow"])
+        self.assertEqual(self.refused("Bash", "cat > shop/views.py <<'E'\nx = 1\nE", agent_id="helper"), ["django"])
+        self.load("django-style-guide", agent_id="helper")
         self.assertEqual(self.refused("Bash", "cat > shop/views.py <<'E'\nx = 1\nE", agent_id="helper"), [])
         self.assertEqual(self.refused("Bash", "git switch -c fix/1-a"), [])
         self.assertEqual(self.refused("Bash", "git add -A && git commit -m x"), ["django"])
         self.load("django-style-guide")
         self.assertEqual(self.refused("Bash", "git add -A && git commit -m x"), [])
+
+    def test_a_commit_covers_what_the_hook_does_not_recognise(self):
+        self.load("task-workflow-style-guide")
+        for number, command in enumerate(("python3 make_files.py", "cp a.txt shop/report.py", "F=shop/report.py; echo x > $F", "git apply <<'E'\n+++ b/shop/report.py\nE",
+                                          "perl -pi -e s/1/2/ shop/report.py", "bash -c 'echo x > shop/report.py'")):
+            with self.subTest(command):
+                session = f"s-{number}"
+                self.load("task-workflow-style-guide", session=session)
+                self.assertEqual(self.refused("Bash", command, session=session), [])
+                self.assertEqual(self.refused("Bash", "git add -A && git commit -m x", session=session), ["django"])
 
     def test_starts_no_other_program(self):
         # The hook runs before the user has approved the command, perhaps in a clone of someone else's project. Any program
@@ -226,7 +241,7 @@ class TestCommands(Base):
         for start in ("import subprocess; subprocess.run(['git'])", "import os; os.system('git')"):
             out = subprocess.run([*self.python, str(self.write(self.tmp / "start.py", start))], capture_output=True, env=self.env)
             self.assertEqual(out.returncode, 3, "the trap does not work, so this test proves nothing")
-        for command in ("sed -i s/0/1/ a.py; git add -A && git commit -m x", "gh pr create", "git switch -c x"):
+        for command in ("sed -i s/0/1/ a.py; git add -A && git commit -m x", "cd sub && echo x > a.py", "echo x | tee a.py", "gh pr create", "git switch -c x"):
             self.assertTrue(self.refused("Bash", command))
         self.assertTrue(self.refused("Edit", self.project / "a.py"))
         self.assertNotRegex(HOOK.read_text(encoding="utf-8"), r"subprocess|os\.(system|popen|exec|spawn)")
@@ -236,6 +251,94 @@ class TestCommands(Base):
         for command, guides in (("git tag -a v1 -m x", ["release-version"]), ("git tag v1", ["release-version"]), ("gh release create v1", ["release-version"]),
                                 ("git tag -l 'v*'", []), ("git tag -d v1", []), ("git tag --sort=-v:refname", []), ("git commit -m x", [])):
             self.assertEqual(self.refused("Bash", command, cwd=other), guides, command)
+
+
+class TestShellWrites(Base):
+    """A shell command that clearly writes a file is refused like an edit. One that doesn't must go ahead: the commit still checks it."""
+
+    def each(self, commands, guides, tool="Bash", **kw):
+        for command in commands:
+            with self.subTest(command):
+                self.assertEqual(self.refused(tool, command, **kw), guides)
+
+    def test_refused_until_loaded(self):
+        writes = {
+            ">": "echo x > shop/report.py",
+            ">>": "printf x >> shop/report.py",
+            "tee": "echo x | tee shop/report.py",
+            "tee -a": "echo x | tee -a shop/report.py",
+            "sed -i": "sed -i s/1/2/ shop/report.py",
+            "heredoc": "cat > shop/report.py <<'E'\nprint(1)\nE",
+        }
+        for name, command in writes.items():
+            with self.subTest(name):
+                self.assertEqual(self.refused("Bash", command, session=name), ["django"])
+                self.load("django-style-guide", session=name)
+                self.assertEqual(self.refused("Bash", command, session=name), [])
+
+    def test_other_ways_to_write_the_same(self):
+        self.each(("echo x >shop/a.py", "echo x>a.py", "echo x >| a.py", "make &> a.py", "make &>>a.py", "make >& a.py", "make 2> a.py", "> a.py", "echo x > 'my file.py'",
+                   'echo x > "shop"/a.py', "cat <<E > a.py\nx\nE", "cat > a.py <<-E\n\tx\n\tE", "cat > a.py <<E\nE", "ls; echo x > a.py; ls", "ls\necho x > a.py",
+                   "echo x \\\n  > a.py", "if true; then echo x > a.py; fi", "(echo x > a.py)", "echo $(date) > a.py", "echo it\\'s > a.py", "echo 'don'\\''t' > a.py",
+                   'echo "$(grep "x" b.txt)" > a.py', "echo x > a.py 2>&1", "python3 - <<'E' > a.py\nprint('\"')\nE", "cat <<<x > a.py",
+                   "echo x | tee notes.txt a.py", "echo x | sudo tee a.py > /dev/null", "X=1 tee a.py < b", "sed -i.bak s/1/2/ a.py", "sed -i '' s/1/2/ a.py",
+                   "sed -Ei 's/(1)/2/; s/3/4/' a.py", "sed -i -e s/1/2/ -e s/3/4/ a.py", "sed --in-place=.bak --expression=s/1/2/ a.py", "sed -n -i -f fix.sed a.py",
+                   "sed -i s/1/2/ notes.txt shop/*.py", "/usr/bin/sed -i s/1/2/ a.py"), ["django"])
+
+    def test_nothing_that_is_not_a_write(self):
+        self.each((
+            # quotes, heredoc text and comments
+            "echo 'x > a.py'", 'echo "x > a.py"', 'echo "a \\" > a.py"', "echo x \\> a.py", "echo $'it\\'s > a.py'", 'echo "$(grep "a > b.py" notes.txt)"',
+            'echo "$(echo "$(echo "x > a.py")")"', "cat > notes.txt <<'E'\necho x > a.py\nE", "cat > notes.txt <<E\n  E\necho x > a.py\nE", "cat > notes.txt <<E\nE\nls",
+            "gh issue create --body \"$(cat <<'E'\nIt's: echo x > a.py\nE\n)\"", "ls  # not > a.py", "ls # don't\nls # it's > a.py", "[[ $a > b.py ]] && ls",
+            # other places and other directions
+            "python3 a.py 2>&1", "python3 a.py > /dev/null 2>&1", "python3 a.py &> /dev/null", "python3 a.py >&2", "python3 a.py 2>&- | tee out.txt", "python3 < a.py",
+            "python3 a.py > out.txt", "cat a.py | tee", "python3 a.py 2> >(cat)",
+            # sed that only reads, or a script that looks like a file
+            "sed s/1/2/ a.py", "sed -n 1,5p a.py", "sed -e s/-i/x/ a.py", "sed -i s/a.py/b.py notes.txt", "sed -i -e s/a.py/b.py -- notes.txt", "sed -f fix.py -i notes.txt",
+            "grep tee a.py", "echo sed -i s/1/2/ a.py",
+            # not clear enough to refuse
+            "cat > a.py <<'E'\nnever closed", "echo 'never closed > a.py", "echo x > $F.py", "echo x > `name`.py", "echo x > $(name).py",
+        ), [])
+
+    def test_the_project_of_the_file(self):
+        plain = self.make("plain", "")
+        (self.tmp / "loose").mkdir()
+        (self.project / "sub").mkdir()
+        self.each((f"cd '{self.project}' && echo x > a.py", f"cd '{self.project}/sub'; echo x | tee ../a.py", f"echo x > '{self.project}/new/a.py'", "echo x > '../my shop/a.py'",
+                   f"cd '{self.project}' > /dev/null && sed -i s/1/2/ a.py", f'cd "$D"; cd \'{self.project}\'; echo x > a.py', f'cd "$D"; echo x > \'{self.project}/a.py\'',
+                   f"(cd '{self.project}' && echo x > a.py)"), ["django"], cwd=plain)
+        self.each((f"(cd '{self.project}' && ls); echo x > a.py", f"D=$(cd '{self.project}' && pwd); echo x > a.py"), [], cwd=plain)
+        self.each((f"cd '{plain}' && echo x > a.py", f"echo x > '{plain}/a.py'", "echo x > ../loose/a.py", "echo x > ../a.py", f"cd '{self.tmp}/loose' && sed -i s/1/2/ a.py",
+                   "cd .. && echo x > a.py", "cd && echo x > a.py", "echo x > ~/a.py"), [])
+        self.each(('cd "$DIR" && echo x > a.py', "cd $(mktemp -d) && cat > a.py <<'E'\nx\nE", "cd - && echo x > a.py", 'cd "$DIR"; cd sub; echo x > a.py',
+                   "pushd sub; popd; echo x > a.py"), [])  # it could be a temporary folder
+        self.each((f"(cd '{plain}'; ls); echo x > a.py", '(cd "$DIR"; ls); echo x > a.py'), ["django"])
+
+    def test_every_guide_that_covers_the_files(self):
+        other = self.make("other", "- Style guides: changelog\n")
+        self.assertEqual(self.refused("Bash", f"echo x > a.py; echo x > '{other}/CHANGELOG.md'"), ["django", "changelog"])
+        self.assertEqual(self.refused("Bash", f"echo x > '{other}/a.py'"), [])
+
+    def test_powershell(self):
+        self.each(("'x' > shop\\a.py", '"C:\\dir\\" > a.py', "'x' | tee a.py", "@'\nit's\n'@ > a.py", "'x' >> .\\a.py", "cd shop; 'x' > a.py",
+                   f"cd '{self.project}\\shop'; 'x' > ..\\a.py"), ["django"], tool="PowerShell")
+        self.each(("echo 'x > a.py'", 'echo "a `" > a.py"', "@'\nit's > a.py\n'@ > notes.txt", "<# x > a.py #> ls", "'x' > $null", "'x' > $env:TEMP\\a.py", "python a.py 2>&1",
+                   f"Set-Location '{self.tmp}'; 'x' > a.py", "Set-Location -Path $env:TEMP; 'x' > a.py"), [], tool="PowerShell")
+
+    @unittest.skipUnless(os.name == "nt", "how Git Bash writes a path on Windows")
+    def test_git_bash_paths(self):
+        plain = self.make("plain", "")
+        project = f"/{self.project.drive[0].lower()}{self.project.as_posix()[2:]}"
+        self.each((f"echo x > '{project}/a.py'", f"cd '{project}' && echo x > a.py"), ["django"], cwd=plain)
+        self.assertEqual(self.refused("Bash", f"cd '{project}' && git commit -m x", cwd=plain, session="s2"), ["task-workflow"])
+
+    def test_a_long_command_takes_no_time(self):
+        for command in ('"$(' * 5000, "\"$(x) " * 5000, "cat <<E " * 5000, "'\"" * 5001, "echo '" + "x > y " * 50000 + "' > a.txt", "[[ " * 5000, "(" * 20000):
+            with self.subTest(command[:10]):
+                start = time.monotonic()
+                self.refused("Bash", command)
+                self.assertLess(time.monotonic() - start, 5)  # Claude Code stops the hook after 15 seconds
 
 
 class TestInProject(Base):
