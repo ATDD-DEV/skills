@@ -9,7 +9,7 @@
         "source": "git-subdir",
         "url": "https://github.com/ATDD-DEV/skills.git",
         "path": "plugin",
-        "ref": "v0.2.0"
+        "ref": "v0.3.0"
       },
       "description": "Commands that install, list, update and remove the ATDD-DEV style guides in a project"
     }

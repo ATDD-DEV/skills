@@ -1,27 +1,27 @@
 # Changelog
 
-## Unreleased
+## v0.3.0 - 2026-12-31
+
+Run `/atdd-skills:update` in each project, to get the new guides and the new hook.
 
 ### Added
 
-- A template for style guides, in `template/`, to write one for this repository or only for your own project. The README says how:
-  "Write a style guide". The tests refuse a guide here that doesn't follow it.
-- A guide says which files and Git commands it covers, so the hook also makes Claude load the guides that you wrote for your own
-  project: `SETUP.md`, "What a guide covers". Run `/atdd-skills:update` to get the new hook.
+- The hook now also makes Claude load a guide that you wrote for your own project. Say at the top of the guide which files and Git
+  commands it covers: `SETUP.md`, "What a guide covers" (#93).
+- A template to write a style guide, for this repository or only for your own project: README, "Write a style guide". The tests
+  refuse a guide here that doesn't follow it (#92).
 
 ### Changed
 
-- Every guide now ends with "Before you finish": checks that Claude does on its own work, and then says what it didn't check.
-  Run `/atdd-skills:update` to get it.
-- `django-style-guide`: written rules of the project win over the guide. Claude says so when it does something else.
-- In this repository, the guides are now in the folder `style-guides`, no longer in the top folder. Nothing changes in your
-  projects: the commands still recognise the copies you have, and the move alone doesn't make a guide outdated. A link to a guide
-  on `main` needs `style-guides/` in it.
+- Every guide now ends with "Before you finish": Claude checks its own work, and says what it didn't check (#92).
+- `django-style-guide`: the project's own written rules win over the guide. Claude says where it does something else (#92).
+- In this repository, the guides are now in the folder `style-guides`. The commands still recognise the copies in your projects.
+  Only a link to a guide on `main` needs `style-guides/` in it (#91).
 
 ### Fixed
 
-- On Windows, Claude no longer has to load `changelog-style-guide` before `/atdd-skills:update` can update that guide. It
-  still has to in the first update to this version, which runs with your old hook.
+- On Windows, Claude no longer has to load `changelog-style-guide` before it can update that guide. In the update to this version
+  it still has to, because that one runs with your old hook (#94).
 
 ## v0.2.0 - 2026-12-30
 
