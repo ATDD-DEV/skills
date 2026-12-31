@@ -5,7 +5,7 @@
 ### Fixed
 
 - `task-workflow-style-guide`: when commits landed on `main` by mistake, Claude puts them on a branch, then shows them and asks before
-  it moves `main` back. Before, it moved `main` without asking.
+  it moves `main` back. Before, it moved `main` without asking (#98).
 
 ## v0.3.0 - 2026-12-31
 
