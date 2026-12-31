@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+GUIDES = REPO / "style-guides"
 
 
 class TestPlugin(unittest.TestCase):
@@ -61,17 +62,28 @@ class TestPlugin(unittest.TestCase):
         """A guide in the plugin would be installed on the computer, not in the project."""
         self.assertEqual([p.name for p in (REPO / "plugin").rglob("*-style-guide")], [])
 
+    def test_every_guide_is_in_the_folder_for_guides(self):
+        """The commands and the workflow that runs the tests look nowhere else."""
+        listed = subprocess.run(["git", "ls-files", "*SKILL.md"], cwd=REPO, check=True, capture_output=True, text=True).stdout.splitlines()
+        guides = [path for path in listed if not path.startswith("plugin/")]
+        self.assertTrue(guides)
+        for path in guides:
+            with self.subTest(path):
+                self.assertRegex(path, r"^style-guides/[a-z-]+-style-guide/SKILL\.md$")
+
     def test_every_guide_names_its_license(self):
         """A guide is copied into projects without the LICENSE file, so it has to say it itself."""
         owner = re.search(r"^Copyright .+$", (REPO / "LICENSE").read_text(encoding="utf-8"), re.M)[0]
-        for path in sorted(REPO.glob("*-style-guide/SKILL.md")):
+        for path in sorted(GUIDES.glob("*/SKILL.md")):
             with self.subTest(path.parent.name):
                 frontmatter = path.read_text(encoding="utf-8").split("\n---\n")[0]
                 self.assertIn(f"\nlicense: MIT, {owner}", frontmatter)
 
     def test_a_guide_with_scripts_says_what_it_needs_and_how_to_go_on_without_it(self):
         readme = (REPO / "README.md").read_text(encoding="utf-8")
-        for guide in sorted(REPO.glob("*-style-guide")):
+        guides = sorted(GUIDES.glob("*-style-guide"))
+        self.assertTrue(guides)
+        for guide in guides:
             needs = re.search(rf"^\| \[`{guide.name}`\].*\| (.+?) \|$", readme, re.M)[1]
             text = "".join(p.read_text(encoding="utf-8") for p in (guide / "SKILL.md", *guide.glob("references/**/*.md")))
             for suffix, program in ((".sh", "Bash"), (".py", "Python")):

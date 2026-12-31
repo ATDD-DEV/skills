@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- In this repository, the guides are now in the folder `style-guides`, no longer in the top folder. Nothing changes in your
+  projects: the commands still recognise the copies you have, and the move alone doesn't make a guide outdated. A link to a guide
+  on `main` needs `style-guides/` in it.
+
 ## v0.2.0 - 2026-12-30
 
 Run `/atdd-skills:update` in each project: all of this is in the hook, and each project has its own copy of it.

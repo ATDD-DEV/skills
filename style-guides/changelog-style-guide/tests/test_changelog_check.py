@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for changelog_check.sh and the eval fixtures.  Run: python3 -m unittest discover -s changelog-style-guide/tests"""
+"""Tests for changelog_check.sh and the eval fixtures.  Run: python3 -m unittest discover -s style-guides/changelog-style-guide/tests"""
 import json
 import os
 import subprocess
