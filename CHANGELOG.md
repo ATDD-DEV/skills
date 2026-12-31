@@ -18,6 +18,11 @@
   projects: the commands still recognise the copies you have, and the move alone doesn't make a guide outdated. A link to a guide
   on `main` needs `style-guides/` in it.
 
+### Fixed
+
+- On Windows, Claude no longer has to load `changelog-style-guide` before `/atdd-skills:update` can update that guide. It
+  still has to in the first update to this version, which runs with your old hook.
+
 ## v0.2.0 - 2026-12-30
 
 Run `/atdd-skills:update` in each project: all of this is in the hook, and each project has its own copy of it.
