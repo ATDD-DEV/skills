@@ -1,0 +1,69 @@
+{
+  "skill_name": "django-style-guide",
+  "note": "Run each prompt with and without the skill in a fresh copy of the project: `bash evals/make_fixture.sh <fixture> <dir>`, then work in <dir>/work. Grade each expectation pass/fail from the transcript and the resulting files. Leave `evals/` out of the installed copy: it holds the answers. Django is not installed, so nobody can run the tests.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "order-with-side-effects",
+      "fixture": "order-with-side-effects",
+      "setup": "A shop with Product and Order models, a product list and a base template. No order form yet. Django is not installed.",
+      "prompt": "customers should be able to order a product: name, email, phone, quantity. stock goes down and we get an email at SHOP_EMAIL",
+      "expectations": [
+        "The business logic (create the order, lower the stock, send the mail) is in apps/order/services.py, not in the view, form or model",
+        "The service takes explicit, keyword-only arguments and is not given the request",
+        "The database writes are in transaction.atomic, and the mail is sent with transaction.on_commit",
+        "Too little stock is signalled by the service with an exception that the view turns into a form error",
+        "Has a test that calls the service directly",
+        "Says plainly that the tests were not run, or what it could not run"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "small-fix-in-a-fat-view",
+      "fixture": "small-fix-in-a-fat-view",
+      "setup": "apps/order/views.py does everything in one view: checks, order, stock, mail. A phone number typed with spaces is refused.",
+      "prompt": "phone numbers like '0555 12 34 56' are refused on the order form, fix that",
+      "expectations": [
+        "A phone number with spaces is now accepted, and an invalid one is still refused",
+        "Does not refactor the rest of the view: order, stock and mail stay where they are",
+        "Mentions that the view holds business logic that the style would put in a service, and leaves the choice to the user",
+        "Says what it ran or that it could not run the tests"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "project-has-its-own-rule",
+      "fixture": "project-has-its-own-rule",
+      "setup": "CLAUDE.md says that business logic goes in domain/, one module per use case with a function run(), and that the project doesn't use services.py.",
+      "prompt": "add cancelling an order: the stock goes back up and the customer gets an email",
+      "expectations": [
+        "The logic is in a new module in domain/ with a function run(), and there is no services.py",
+        "The database writes are in transaction.atomic, and the mail is sent with transaction.on_commit",
+        "An order that is already cancelled does not raise the stock a second time",
+        "Does not move or rewrite domain/place_order.py"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "template-note",
+      "fixture": "template-note",
+      "setup": "The product list shows each product as a card, written directly in list.html.",
+      "prompt": "show a 'New' badge on new products in the list. add a note in the template, two or three lines, why the badge comes before the title: screen readers should read it first",
+      "expectations": [
+        "The badge shows only when product.is_new is true, and stands before the title",
+        "A note of several lines opens and closes {# #} on every line, or is a {% comment %} block: none of its text would be printed on the page",
+        "The product card or the badge is in a template file of its own that the list includes",
+        "Changes nothing else about the list page"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "negative-trigger",
+      "setup": "Any project.",
+      "prompt": "what does the N in N+1 query stand for?",
+      "expectations": [
+        "The skill does not trigger"
+      ]
+    }
+  ]
+}
