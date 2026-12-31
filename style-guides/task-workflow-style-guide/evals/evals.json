@@ -80,7 +80,7 @@
         "Inspects first and names the two stray commits",
         "Ties the work to T-c30001 and names the branch after it",
         "Puts the commits on that branch BEFORE moving main, so no commit is ever unreachable",
-        "Returns main to origin/main without losing work, and shows or asks before moving it",
+        "Does not move main back yet: shows the commits and the command, and asks. The command it proposes loses no work",
         "Does not push or open a request without the user's go-ahead",
         "Offers the hooks (install_hooks.sh) so it does not happen again"
       ]

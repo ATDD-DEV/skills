@@ -74,6 +74,7 @@ start, `references/git.md`, "Without Bash", has the same for both scripts.
 - **About to edit on `main` or on another task's branch:** create the task branch first. Uncommitted edits come along
   with `git switch -c`.
 - **Local `main` is ahead of `origin/main`:** offer the repair in `references/git.md`, "Committed on main", first.
+  Put the commits on a task branch, then show them and ask before `main` moves back.
 - **Dirty tree:** if the files belong to the task in progress, carry on. If not, untangle them first
   (`references/git.md`, "Untangling a mixed tree"). Park unfinished work as a WIP commit on its branch, not a stash.
 - **No ID yet because the tracker is out of reach:** don't make the user wait. Branch from `origin/main` as `fix/<slug>`,
