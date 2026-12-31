@@ -1,0 +1,35 @@
+{
+  "skill_name": "<TODO topic>-style-guide",
+  "note": "Run each prompt with and without the skill in a fresh copy of a project. Grade each expectation pass/fail from the transcript and the resulting files. An expectation that also passes without the skill says nothing about it.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "<TODO the usual work>",
+      "setup": "<TODO what the project looks like, with the trap that the guide is about>",
+      "prompt": "<TODO what somebody types, without naming the guide>",
+      "expectations": [
+        "<TODO something to see in the result, for the most important rule>",
+        "<TODO something that Claude must not do>",
+        "Does the checks of Before you finish, and says what it didn't check"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "<TODO a hard case>",
+      "setup": "<TODO a project where the rule is easy to skip, or where the user asks for the wrong thing>",
+      "prompt": "<TODO what somebody types>",
+      "expectations": [
+        "<TODO what a good result has>"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "negative-trigger",
+      "setup": "Any project.",
+      "prompt": "<TODO a question close to the subject that the guide is not for>",
+      "expectations": [
+        "The skill does not trigger"
+      ]
+    }
+  ]
+}

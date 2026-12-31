@@ -93,12 +93,7 @@ the fix is available. Give the advisory or CVE number when there is one.
 4. **Catching up on a gap:** list what was merged since the last tag (`git log --first-parent --oneline <tag>..`), read
    each diff, and show the user the draft with what you left out and why. If you can't tell whether users would notice
    something, ask; don't guess.
-5. **Check it:** `bash <skill-dir>/scripts/changelog_check.sh CHANGELOG.md`. It reads the newest entry (`--all` for
-   every one) and reports long bullets, breaking changes outside their section, empty or repeated sections, versions out
-   of order, and text that looks like a secret. Fix the text, or say why the finding is fine.
-   **Without Bash:** read the newest entry for each of those yourself, and look for secrets in the whole file. Say that you
-   checked it by hand. On Windows, `bash` in PowerShell is often the one of WSL, so first try Git Bash by its path:
-   `& "C:\Program Files\Git\bin\bash.exe" <skill-dir>/scripts/changelog_check.sh CHANGELOG.md`.
+5. **Check it:** "Before you finish", below.
 
 ## What to leave out
 
@@ -121,4 +116,23 @@ readers' language and words, then anything they must do and a link to the full e
 audience reads another language, translate the notes, not the changelog, and have a speaker check them. Stores limit the
 length: check the current limit.
 
-Draft them; the user publishes. Never send, post or publish on your own initiative.
+## Before you finish
+
+Check the result. Fix what fails, then check again.
+
+1. **Run** `bash <skill-dir>/scripts/changelog_check.sh CHANGELOG.md`. It reads the newest entry (`--all` for every one) and
+   reports long bullets, breaking changes outside their section, empty or repeated sections, versions out of order, and text
+   that looks like a secret. Fix the text, or say why the finding is fine.
+   **Without Bash:** read the newest entry for each of those yourself, and look for secrets in the whole file. Say that you
+   checked it by hand. On Windows, `bash` in PowerShell is often the one of WSL, so first try Git Bash by its path:
+   `& "C:\Program Files\Git\bin\bash.exe" <skill-dir>/scripts/changelog_check.sh CHANGELOG.md`.
+2. **Read each bullet as its reader:** does the first sentence alone say what changes for them?
+3. **Compare with the diff:** is every change that a reader would notice there, and nothing that isn't in the diff?
+
+Say what you left out, and why.
+
+## Rails for agents
+
+- **Draft; the user publishes.** Never send, post or publish on your own initiative.
+- **Never invent** a task ID, a number or a date to complete a bullet. Leave it out.
+- Don't rewrite the entry of a version that is released: "After the release" says what may change.

@@ -108,13 +108,6 @@ have no good exception:
 4. No home-made password storage or encryption.
 5. No protection is switched off to make something work, not even "only in test", when that code can ship.
 
-## Before the pull request
-
-- Read the diff once for secrets only.
-- Try to do it as the wrong person, and with input that is empty, huge and of the wrong kind.
-- Turn off the network, or let the other system fail: does it stay closed?
-- Say in the request what you tried and what you didn't.
-
 ## When a secret leaks
 
 1. **Replace it now**, before anything else. Deleting it from the code doesn't help: it stays in the history, in every
@@ -123,6 +116,17 @@ have no good exception:
 3. Tell the person responsible, even when nothing seems to have happened. If personal data was reachable, there may be a
    legal deadline to report it.
 4. Then remove it, and fix how it got there.
+
+## Before you finish
+
+Check the result. Fix what fails, then check again.
+
+1. Read the diff once for secrets only.
+2. Try to do it as the wrong person, and with input that is empty, huge and of the wrong kind.
+3. Turn off the network, or let the other system fail: does it stay closed?
+4. Go through the five of "How strict": does the diff break none of them?
+
+Say in the request what you tried and what you didn't.
 
 ## Rails for agents
 

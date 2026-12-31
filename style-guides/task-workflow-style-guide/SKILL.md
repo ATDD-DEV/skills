@@ -15,6 +15,9 @@ task in the tracker -> branch from origin/main -> commits (Refs: ID) -> verify -
 
 "Request" means a pull request or a merge request. `main` means the remote's default branch, whatever its name.
 
+The repo's own conventions win (its `CLAUDE.md`, recent history, branch names, merge method). Say where you deviate.
+One exception: a plain history does not switch off the type prefix on commits and request titles. Only a written rule does.
+
 ## Where tasks live
 
 The rules below need only Git. The commands that touch tasks and requests come from **one** adapter; read that one:
@@ -102,6 +105,17 @@ This skill ends when the work is merged; merging is not releasing. Planning a re
 hotfixes belong to `release-version-style-guide`. If it is not installed, follow the project's own release document, or
 ask. Assigning a task to a release is in the tracker's adapter.
 
+## Before you finish
+
+Before you say that a task is ready for its request, check. Fix what fails, then check again.
+
+1. `git status -sb` shows the task's own branch, and nothing uncommitted that belongs to the task.
+2. `git diff origin/main...HEAD` holds one concern and no secret.
+3. The project's tests passed after the last rebase.
+4. Every commit has `Refs: <ID>`, and the text of the request closes that ID. Not on the fast path.
+
+Say what you ran and what you didn't.
+
 ## Rails for agents
 
 - **Never commit, push, merge, tag, force-push or open a request on your own initiative.** Propose the exact commands
@@ -115,7 +129,5 @@ ask. Assigning a task to a release is in the tracker's adapter.
 - Never `--force` onto `main` or a shared branch. On your own branch: `--force-with-lease --force-if-includes`.
 - Don't `git reset --hard`, `git clean -fd`, `git checkout -- .`, move `main` back, or delete branches or stashes
   without showing what would be lost and getting a yes. `git reflog` is the recovery path.
-- The repo's own conventions win (its `CLAUDE.md`, recent history, branch names, merge method). Say where you deviate.
-  One exception: a plain history does not switch off the type prefix on commits and request titles. Only a written rule does.
 - These rails are prose, so they are advisory. A rule in the agent's own settings that asks before `git commit`,
   `git push` and `git tag` is what enforces them. Offer to add one; don't add it unprompted.

@@ -65,7 +65,7 @@ class TestPlugin(unittest.TestCase):
     def test_every_guide_is_in_the_folder_for_guides(self):
         """The commands and the workflow that runs the tests look nowhere else."""
         listed = subprocess.run(["git", "ls-files", "*SKILL.md"], cwd=REPO, check=True, capture_output=True, text=True).stdout.splitlines()
-        guides = [path for path in listed if not path.startswith("plugin/")]
+        guides = [path for path in listed if not path.startswith(("plugin/", "template/"))]
         self.assertTrue(guides)
         for path in guides:
             with self.subTest(path):

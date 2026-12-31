@@ -138,6 +138,17 @@ plain `git log`, which can list unreleased work below the tag.
 `1.5.0-beta.1`, then `-rc.1`, sorts before `1.5.0`. Use one when real people will test it and you will act on what they
 say. An `rc` that survives becomes the release unchanged; if it needs a fix, that is `rc.2`. Not for daily builds.
 
+## Before you finish
+
+Check the result. Fix what fails, then check again.
+
+1. `release_check.sh` passes for the number you propose, or you did "Checking without Bash".
+2. Did you name the change that decided the number?
+3. Is the version in its one place, and does nothing still show the old one?
+4. After the deploy: does the running system answer with the new version?
+
+Use the word for how far it is: "prepared", "tagged" or "live". Only the last one is a release that people have.
+
 ## Rails for agents
 
 - **Never tag, push a tag, publish or deploy on your own initiative.** Do everything that stays on this machine
