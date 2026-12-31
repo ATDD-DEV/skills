@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `task-workflow-style-guide`: `install_hooks.sh` no longer protects `main` in all your repositories when Git uses one hooks folder
+  for them (`core.hooksPath`). It installs nothing there until you agree. If it did that before: delete `reference-transaction` and
+  `pre-push` from the folder that `git config core.hooksPath` shows, if they contain `dz-protect-main` (#75).
+
 ## v0.3.0 - 2026-12-31
 
 Run `/atdd-skills:update` in each project, to get the new guides and the new hook.
