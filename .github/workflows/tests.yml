@@ -36,7 +36,7 @@ jobs:
         run: |
           uname -a; bash --version | head -1; git --version; "$PYTHON" --version
           failed=0
-          for tests in tests */tests; do
+          for tests in tests style-guides/*/tests; do
             echo "== $tests"
             "$PYTHON" -m unittest discover -s "$tests" || { failed=1; echo "::error::Tests failed in $tests"; }
           done

@@ -28,9 +28,10 @@ class TestSteps(unittest.TestCase):
         for folder in (self.clone, self.project):
             folder.mkdir()
             self.git(folder, "init", "-q", "-b", "main")
+        self.guides = self.clone / "style-guides"
         for guide in (A, B):
             for name in ("SKILL.md", "references/more.md", "evals/evals.json", "tests/test_x.py"):
-                self.write(self.clone / guide / name, "One\n")
+                self.write(self.guides / guide / name, "One\n")
         self.write(self.clone / "hooks/require_guides.py", "hook 1\n")
         self.commit(self.clone)
         self.write(self.project / "CLAUDE.md", "# Shop\n")
@@ -54,10 +55,16 @@ class TestSteps(unittest.TestCase):
         """Fill in the words that SETUP.md says to replace, and run the command without a shell."""
         words = [re.sub(r'"', "", word) for word in command.split(" ")]
         values = {"CLONE": str(self.clone), "PROJECT": str(self.project), "GUIDE": guide, "COMMIT": commit}
-        words = [re.sub("CLONE|PROJECT|GUIDE|COMMIT", lambda m: values[m[0]], word) for word in words]
+        if "COPIED" in command:
+            values["COPIED"] = self.copied(commit)
+        words = [re.sub("CLONE|PROJECT|GUIDE|COMMIT|COPIED", lambda m: values[m[0]], word) for word in words]
         out = subprocess.run(words, cwd=self.tmp, capture_output=True, text=True, env=self.env)
         self.assertIn(out.returncode, ok, f"{words}: {out.stderr}")
         return out.stdout.strip()
+
+    def copied(self, commit):
+        """Where the guides are in that commit."""
+        return f"{commit}:style-guides" if self.run_step(commands("See what the project has")[0], commit=commit) else commit
 
     def copy(self, guide=A):
         gone, *checkout = commands("Copy a guide")
@@ -75,17 +82,17 @@ class TestSteps(unittest.TestCase):
 
     def state(self, guide=A):
         """The table in SETUP.md."""
-        read_tree, edited, added, outdated = commands("See what the project has")[:4]
+        read_tree, edited, added, outdated = commands("See what the project has")[1:5]
         commit = self.recorded(guide)
         self.run_step(read_tree, guide, commit)
         if self.run_step(edited, guide, commit) or self.run_step(added, guide, commit) != f"{guide}/.copied-from":
             return "edited"
-        if not (self.clone / guide).is_dir():
+        if not (self.guides / guide).is_dir():
             return "gone"
         return "outdated" if self.run_step(outdated, guide, commit) else "installed"
 
     def hook_state(self):
-        now, latest, versions = (self.run_step(command) for command in commands("See what the project has")[4:])
+        now, latest, versions = (self.run_step(command) for command in commands("See what the project has")[5:])
         return "installed" if now == latest else "outdated" if now in versions else "edited"
 
     def files(self):
@@ -93,13 +100,13 @@ class TestSteps(unittest.TestCase):
 
     def change(self):
         """A newer version, without one of the files."""
-        self.write(self.clone / A / "SKILL.md", "Two\n")
-        (self.clone / A / "references/more.md").unlink()
-        self.write(self.clone / A / "references/new.md", "New\n")
+        self.write(self.guides / A / "SKILL.md", "Two\n")
+        (self.guides / A / "references/more.md").unlink()
+        self.write(self.guides / A / "references/new.md", "New\n")
         self.commit(self.clone)
 
     def test_copy_takes_only_what_a_project_needs(self):
-        self.write(self.clone / A / ".env", "SECRET=1\n")  # not in Git
+        self.write(self.guides / A / ".env", "SECRET=1\n")  # not in Git
         self.copy()
         self.assertEqual(self.files(), [f"{A}/.copied-from", f"{A}/SKILL.md", f"{A}/references/more.md"])
         self.assertEqual(self.state(), "installed")
@@ -113,6 +120,30 @@ class TestSteps(unittest.TestCase):
         self.assertEqual(self.files()[:3], [f"{A}/.copied-from", f"{A}/SKILL.md", f"{A}/references/new.md"])
         self.assertEqual((self.state(), (self.skills / A / "SKILL.md").read_text()), ("installed", "Two\n"))
 
+    def old_layout(self):
+        """Every copy made up to v0.2.0 is from a commit with the guides in the top folder."""
+        for guide in (A, B):
+            self.git(self.clone, "mv", f"style-guides/{guide}", guide)
+        self.commit(self.clone)
+        for guide in (A, B):  # as the steps of v0.2.0 did it
+            self.write(self.skills / guide / ".copied-from", f"Copied from ATDD-DEV/skills.\ncommit: {self.git(self.clone, 'rev-parse', 'HEAD')}")
+            self.git(self.clone, f"--work-tree={self.skills}", "checkout", "HEAD", "--", guide, f":(exclude){guide}/evals", f":(exclude){guide}/tests")
+        self.guides.mkdir(exist_ok=True)
+        for guide in (A, B):
+            self.git(self.clone, "mv", guide, f"style-guides/{guide}")
+        self.commit(self.clone)
+
+    def test_a_copy_from_before_the_guides_had_their_own_folder(self):
+        self.old_layout()
+        self.assertEqual((self.state(), self.state(B)), ("installed", "installed"))  # the move alone changes nothing
+        self.change()
+        self.assertEqual((self.state(), self.state(B)), ("outdated", "installed"))
+        self.write(self.skills / B / "SKILL.md", "Ours\n")
+        self.assertEqual(self.state(B), "edited")
+        self.copy()
+        self.assertEqual([f for f in self.files() if f.startswith(A)], [f"{A}/.copied-from", f"{A}/SKILL.md", f"{A}/references/new.md"])
+        self.assertEqual((self.state(), (self.skills / A / "SKILL.md").read_text()), ("installed", "Two\n"))
+
     def test_every_kind_of_edit_is_seen_also_in_an_outdated_guide(self):
         for newer in (False, True):
             for edit in ("change", "add", "delete"):
@@ -120,7 +151,7 @@ class TestSteps(unittest.TestCase):
                     self.git(self.clone, "reset", "-q", "--hard")
                     self.copy()
                     if newer:
-                        self.write(self.clone / A / "SKILL.md", f"{edit}\n")
+                        self.write(self.guides / A / "SKILL.md", f"{edit}\n")
                         self.commit(self.clone)
                     path = self.skills / A / ("ours.md" if edit == "add" else "SKILL.md")
                     path.unlink() if edit == "delete" else self.write(path, "Ours\n")
@@ -129,15 +160,15 @@ class TestSteps(unittest.TestCase):
                     path.unlink(missing_ok=True)
 
     def test_scripts_keep_linux_line_endings_when_git_writes_windows_ones(self):
-        with_scripts = {path.parents[1] for path in ROOT.glob("*-style-guide/scripts/*.sh")}
+        with_scripts = {path.parents[1] for path in ROOT.glob("style-guides/*/scripts/*.sh")}
         rules, = {(guide / ".gitattributes").read_text(encoding="utf-8") for guide in with_scripts}  # the same in each
         self.env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.autocrlf", GIT_CONFIG_VALUE_0="true")
         script = f"{A}/scripts/x.sh"
-        self.write(self.clone / script, "one\ntwo\n")
+        self.write(self.guides / script, "one\ntwo\n")
         self.commit(self.clone)
         self.copy()
         self.assertEqual((self.skills / script).read_bytes(), b"one\r\ntwo\r\n")  # an old copy, from before the fix
-        self.write(self.clone / A / ".gitattributes", rules)
+        self.write(self.guides / A / ".gitattributes", rules)
         self.commit(self.clone)
         self.assertEqual(self.state(), "outdated")
         self.copy()
@@ -149,13 +180,13 @@ class TestSteps(unittest.TestCase):
 
     def test_a_change_to_its_tests_only_is_not_outdated(self):
         self.copy()
-        self.write(self.clone / A / "tests/test_x.py", "Two\n")
+        self.write(self.guides / A / "tests/test_x.py", "Two\n")
         self.commit(self.clone)
         self.assertEqual(self.state(), "installed")
 
     def test_a_guide_that_was_renamed(self):
         self.copy()
-        self.git(self.clone, "mv", A, "z-style-guide")
+        (self.guides / A).rename(self.guides / "z-style-guide")
         self.commit(self.clone)
         self.assertEqual(self.state(), "gone")
         self.write(self.skills / A / "SKILL.md", "Ours\n")

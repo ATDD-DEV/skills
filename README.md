@@ -8,13 +8,13 @@ This project teaches Claude Code to follow good practices when it develops softw
 
 | Skill | What it does for you | Needs |
 |---|---|---|
-| [`django-style-guide`](django-style-guide/SKILL.md) | Keeps Django code clean and easy to change, with each kind of code in its own place | nothing |
-| [`security-style-guide`](security-style-guide/SKILL.md) | Helps every team, mobile, backend or web, build things that are hard to misuse, with a page for each kind of work | nothing |
-| [`issue-report-style-guide`](issue-report-style-guide/SKILL.md) | Helps you write bug reports and tasks that someone else can understand and act on without asking you | nothing |
-| [`task-workflow-style-guide`](task-workflow-style-guide/SKILL.md) | Guides you through a task step by step: create a branch, make the change, test it and open a pull request | Bash; `gh` or `glab` if your tasks are on GitHub or GitLab |
-| [`changelog-style-guide`](changelog-style-guide/SKILL.md) | Helps you tell users what changed in a release, in words that matter to them | Bash |
-| [`release-version-style-guide`](release-version-style-guide/SKILL.md) | Helps you choose the next version number and release it safely, or take back a bad release | Bash |
-| [`project-docs-style-guide`](project-docs-style-guide/SKILL.md) | Helps you write guides for users and developers, and shows which pages are out of date | Python; for a docs site also Node, `make` and Bash |
+| [`django-style-guide`](style-guides/django-style-guide/SKILL.md) | Keeps Django code clean and easy to change, with each kind of code in its own place | nothing |
+| [`security-style-guide`](style-guides/security-style-guide/SKILL.md) | Helps every team, mobile, backend or web, build things that are hard to misuse, with a page for each kind of work | nothing |
+| [`issue-report-style-guide`](style-guides/issue-report-style-guide/SKILL.md) | Helps you write bug reports and tasks that someone else can understand and act on without asking you | nothing |
+| [`task-workflow-style-guide`](style-guides/task-workflow-style-guide/SKILL.md) | Guides you through a task step by step: create a branch, make the change, test it and open a pull request | Bash; `gh` or `glab` if your tasks are on GitHub or GitLab |
+| [`changelog-style-guide`](style-guides/changelog-style-guide/SKILL.md) | Helps you tell users what changed in a release, in words that matter to them | Bash |
+| [`release-version-style-guide`](style-guides/release-version-style-guide/SKILL.md) | Helps you choose the next version number and release it safely, or take back a bad release | Bash |
+| [`project-docs-style-guide`](style-guides/project-docs-style-guide/SKILL.md) | Helps you write guides for users and developers, and shows which pages are out of date | Python; for a docs site also Node, `make` and Bash |
 
 "Needs" is for the scripts and tools that a guide uses. Without Bash or Python the guide still works: it tells Claude how to do
 the script's checks by hand, which takes longer. On Windows, Bash means Git Bash, which comes with Git for Windows.
@@ -72,14 +72,14 @@ which of yours are outdated. What is on `main` but not released yet reaches nobo
 
 ## Add or change a skill
 
-Create `<name>/SKILL.md` with `name:` (the same as the folder), `description:` and `license:` in its frontmatter.
+Create `style-guides/<name>/SKILL.md` with `name:` (the same as the folder), `description:` and `license:` in its frontmatter.
 To try it before you push, copy its folder into the `.claude/skills` folder of a project.
 
 After changing a skill's scripts, run its tests:
 
 ```bash
-python3 -m unittest discover -s <skill>/tests
-python3 -m unittest discover -s tests            # after changing the hook, the plugin or SETUP.md
+python3 -m unittest discover -s style-guides/<skill>/tests
+python3 -m unittest discover -s tests                        # after changing the hook, the plugin or SETUP.md
 ```
 
 On Windows, write `python` instead of `python3`. Every pull request also runs all the tests on Linux, macOS and Windows. Only the

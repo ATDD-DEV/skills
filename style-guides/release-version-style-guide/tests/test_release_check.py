@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for release_check.sh and the eval fixtures.  Run: python3 -m unittest discover -s release-version-style-guide/tests"""
+"""Tests for release_check.sh and the eval fixtures.  Run: python3 -m unittest discover -s style-guides/release-version-style-guide/tests"""
 import json
 import os
 import subprocess

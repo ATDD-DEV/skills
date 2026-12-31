@@ -1,4 +1,4 @@
-"""Tests for check_docs.py. Run: python3 -m unittest discover -s project-docs-style-guide/tests"""
+"""Tests for check_docs.py. Run: python3 -m unittest discover -s style-guides/project-docs-style-guide/tests"""
 import os
 import subprocess
 import sys

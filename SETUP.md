@@ -14,6 +14,7 @@ In the commands, replace these words, and put quotes around a path that has spac
 - `PROJECT`: the full path of the project's top folder.
 - `GUIDE`: the full name of a guide, such as `django-style-guide`. Never call a guide only `django`.
 - `COMMIT`: the commit in the guide's `.copied-from` file, in the project.
+- `COPIED`: where the guides are in that commit. [See what the project has](#see-what-the-project-has) says how to find it.
 
 In every job:
 
@@ -109,22 +110,31 @@ it needs, and whether this project has it. Say below the table whether the hook 
 
 ### See what the project has
 
-The guides are the folders of the clone whose name ends in `-style-guide`. In the project they are in `.claude/skills`.
+The guides are the folders in the clone's `style-guides` folder. In the project they are in `.claude/skills`.
+
+Up to v0.2.0, the guides were in the clone's top folder. So first find `COPIED`, for each guide that has a `.copied-from`
+file. It is `COMMIT:style-guides` if this prints `style-guides`, and only `COMMIT` if it prints nothing:
+
+```bash
+git -C CLONE ls-tree --name-only COMMIT style-guides
+```
+
+Then compare the guide. The table counts the commands below it:
 
 | In the project | The guide is |
 |---|---|
 | There is no folder `GUIDE` | not installed |
 | The folder is a link, or has no `.copied-from` file | not ours |
 | Command 2 prints anything, or command 3 prints another file than `.copied-from` | edited |
-| The clone has no folder `GUIDE` | gone: renamed or removed here |
+| The clone has no folder `style-guides/GUIDE` | gone: renamed or removed here |
 | Command 4 prints anything | outdated |
 | None of these | installed |
 
 ```bash
-git -C CLONE read-tree COMMIT
+git -C CLONE read-tree COPIED
 git -C CLONE --work-tree=PROJECT/.claude/skills diff --stat -- GUIDE ":(exclude)GUIDE/evals" ":(exclude)GUIDE/tests"
 git -C CLONE --work-tree=PROJECT/.claude/skills ls-files --others -- GUIDE
-git -C CLONE diff --stat COMMIT HEAD -- GUIDE ":(exclude)GUIDE/evals" ":(exclude)GUIDE/tests"
+git -C CLONE diff --stat COPIED HEAD:style-guides -- GUIDE ":(exclude)GUIDE/evals" ":(exclude)GUIDE/tests"
 ```
 
 If the clone doesn't know `COMMIT`, treat the guide as edited.
@@ -151,7 +161,7 @@ Only for a guide that is not installed, or outdated.
 1. If the guide is outdated, note which files it no longer has. This prints them, as paths inside `.claude/skills`:
 
    ```bash
-   git -C CLONE diff --name-only --no-renames --diff-filter=D COMMIT HEAD -- GUIDE
+   git -C CLONE diff --name-only --no-renames --diff-filter=D COPIED HEAD:style-guides -- GUIDE
    ```
 
 2. Write `.claude/skills/GUIDE/.copied-from`, with these two lines and the commit that `git -C CLONE rev-parse HEAD` prints:
@@ -168,8 +178,8 @@ Only for a guide that is not installed, or outdated.
    first one makes Git write every file again, also one that differs only in its line endings.
 
    ```bash
-   git -C CLONE read-tree HEAD
-   git -C CLONE --work-tree=PROJECT/.claude/skills checkout HEAD -- GUIDE ":(exclude)GUIDE/evals" ":(exclude)GUIDE/tests"
+   git -C CLONE read-tree HEAD:style-guides
+   git -C CLONE --work-tree=PROJECT/.claude/skills checkout HEAD:style-guides -- GUIDE ":(exclude)GUIDE/evals" ":(exclude)GUIDE/tests"
    ```
 
 4. Delete the files from step 1.
