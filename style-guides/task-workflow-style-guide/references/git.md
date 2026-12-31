@@ -105,34 +105,48 @@ bodies. Stack two at most: if the second could be written without the first, it 
 
 ## Repairs
 
-**Committed on `main`** (triage shows `local main has N commit(s) that origin/main lacks`):
+### Committed on main
+
+Triage shows `local main has N commit(s) that origin/main lacks`. First keep the commits on a task branch, which changes
+nothing else:
 
 ```bash
 git switch main
-git log --oneline origin/main..main       # the stray commits: show them to the user
-git branch fix/42-export-timeout      # keep them on a task branch first
-git reset --keep origin/main              # then main is a copy again; --keep refuses if it would lose local edits
+git log --oneline origin/main..main       # the stray commits
+git branch fix/42-export-timeout
+```
+
+**Then stop and ask.** Show the user the commits, the branch that now holds them, and the two commands below. "Sort it out"
+is not yet a yes: they haven't seen what moves. After their yes:
+
+```bash
+git reset --keep origin/main              # main is a copy again; --keep refuses if it would lose local edits
 git switch fix/42-export-timeout
 ```
 
 If the commits belong to a task whose branch already exists with nothing on it (`git log origin/main..<branch>` is
-empty), use `git branch -f <branch>` on the third line. If they belong to several tasks, branch them all, then drop
+empty), use `git branch -f <branch>` instead of `git branch <branch>`. If they belong to several tasks, branch them all, then drop
 from each branch what is not its own (`git rebase --onto`, or cherry-pick each commit onto a fresh branch from
 `origin/main`). If the stray commits were already pushed to `origin/main`, stop: that is history others may have, so
 `git revert` it through a request instead of rewriting it.
 
-**Committed on the wrong task branch** (the last commit, not yet pushed):
+### Committed on the wrong task branch
+
+The last commit, not yet pushed:
 
 ```bash
 git switch <right branch> && git cherry-pick <commit>
 git switch <wrong branch> && git reset --keep HEAD~1      # pushed already: then --force-with-lease on that branch
 ```
 
-**A hook refused a merge or cherry-pick on `main`, and files are now changed.** `main` did not move, but Git had
-already updated the files. They are on the other branch too, so on a tree that was clean before:
+### A hook refused a merge or cherry-pick on main
+
+Files are now changed. `main` did not move, but Git had already updated the files. They are on the other branch too, so on a tree that was clean before:
 `git cherry-pick --abort`, or `git reset --merge` after a merge. It drops staged changes: look at `git status` first.
 
-**Untangling a mixed tree.** Goal: one pile of changes -> N single-purpose branches, nothing lost.
+### Untangling a mixed tree
+
+Goal: one pile of changes -> N single-purpose branches, nothing lost.
 1. **Safety net:** `git stash push -u -m "safety-$(date +%F-%H%M)"` then `git stash apply` (or commit to `wip/safety`).
 2. **Classify** files and hunks by concern with `git status` and `git diff`. Show the user a table (concern -> files ->
    proposed ID and branch) and **get agreement before moving anything**. Call out files whose hunks belong to
@@ -144,7 +158,9 @@ already updated the files. They are on the other branch too, so on a tree that w
 5. Done when the tree is clean and every change is on exactly one branch. Each branch must pass its tests **alone**;
    if one only works with its sibling, they were not independent: say so and stack them, or combine them.
 
-**Anything else:** `git reflog` (and `git reflog <branch>`) shows where every ref has been. A commit nothing points to
+### Anything else
+
+`git reflog` (and `git reflog <branch>`) shows where every ref has been. A commit nothing points to
 stays recoverable for about 30 days.
 
 ## Weekly check

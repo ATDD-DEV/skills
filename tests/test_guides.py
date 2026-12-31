@@ -95,6 +95,15 @@ class TestGuides(unittest.TestCase):
                     self.assertIn("negative-trigger", names)
                     self.assertNotIn("TODO", read(path))
 
+    def test_the_sections_a_guide_names_exist(self):
+        """Claude searches for the name. When no heading has it, Claude works without the section."""
+        for guide in GUIDES:
+            for page in guide.rglob("*.md"):
+                for file, name in re.findall(r'`(references/[\w/.-]+\.md)`,\s+"([^"]+)"', read(page)):
+                    name = re.sub(r"\s+", " ", name)
+                    with self.subTest(page=page.relative_to(guide.parent).as_posix(), section=name):
+                        self.assertIn(name, re.findall(r"^#+ (.+?)\s*$", read(guide / file), re.M))
+
     def test_the_readme_knows_every_guide(self):
         for guide in GUIDES:
             with self.subTest(guide.name):

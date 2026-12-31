@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `task-workflow-style-guide`: when commits landed on `main` by mistake, Claude puts them on a branch, then shows them and asks before
+  it moves `main` back. Before, it moved `main` without asking.
+
 ## v0.3.0 - 2026-12-31
 
 Run `/atdd-skills:update` in each project, to get the new guides and the new hook.
