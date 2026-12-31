@@ -2,6 +2,8 @@
 name: changelog-style-guide
 description: House style for changelogs and release notes in any language or stack - what earns an entry, who it is written for, how one bullet is built, where breaking changes and upgrade steps go, and what must never appear. Use it whenever a CHANGELOG or release notes are written, updated, reviewed or shortened, when work that users, integrators or operators will notice is finished ("add this to the changelog", "write the release notes", "what changed since v1.2", "what do I tell the client", app store "what's new" text), when a release is being prepared, and when setting up a changelog for a project, even if the user does not mention a style. Not for choosing the version number or tagging, which is release-version-style-guide.
 license: MIT, Copyright (c) 2026 ATDD-DEV
+metadata:
+  covers-files: "CHANGELOG*, */CHANGELOG*"
 ---
 
 # Changelog style

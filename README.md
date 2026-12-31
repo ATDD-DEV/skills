@@ -80,8 +80,7 @@ agents". So Claude knows when to load it, checks its own work against it, and kn
 3. Fill in `SKILL.md`: replace each `TODO`, and follow and then delete the comments.
 4. Try the same prompts with the guide: copy its folder, without `evals`, into `.claude/skills` of a test project. Change the guide
    until Claude does what you expect.
-5. Add the guide to the table at the top of this page, and to `FILES` or `COMMANDS` in `hooks/require_guides.py`: which files or Git
-   commands Claude may not touch before it has loaded the guide. Add a line to the changelog.
+5. Add the guide to the table at the top of this page, and add a line to the changelog.
 6. Run the tests. They say what is missing or differs from the template:
 
 ```bash
@@ -91,8 +90,9 @@ python3 -m unittest discover -s style-guides/<guide>/tests   # after changing th
 
 **A guide for your own project only** follows the same template. Put it in the project, in
 `.claude/skills/<topic>-style-guide/SKILL.md`, with your own license or none, and add its name to the `Style guides` line in the
-project's `CLAUDE.md`. The `/atdd-skills` commands leave it alone. The hook doesn't know which files it covers, so it never stops
-Claude for it: Claude loads it because of its description, and that line.
+project's `CLAUDE.md`. The `/atdd-skills` commands leave it alone. If the project has the hook (`/atdd-skills:setup` adds it), Claude has to load your
+guide too before it changes a file that the guide covers. Try it: ask Claude to change such a file in a new session. If it doesn't
+load the guide first, look at `covers-files`: [SETUP.md](SETUP.md#what-a-guide-covers).
 
 On Windows, write `python` instead of `python3`. Every pull request also runs all the tests on Linux, macOS and Windows. Only the
 tests of the docs site's `release.sh` are skipped on Windows, because Git Bash has no `rsync` and `zip`.

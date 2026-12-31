@@ -8,6 +8,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 TEMPLATE = REPO / "template"
 GUIDES = sorted(path for path in (REPO / "style-guides").iterdir() if path.is_dir())
+HOOK = importlib.util.spec_from_file_location("require_guides", REPO / "hooks/require_guides.py")
+hook = importlib.util.module_from_spec(HOOK)
+HOOK.loader.exec_module(hook)
 # After Claude Code compacts a conversation, it keeps the first 5,000 tokens of a skill. This is well below that.
 LONGEST = 16_000
 # These two are older than the rule. Take a guide out when it gets its evals, and never add one.
@@ -29,6 +32,8 @@ def problems(name, text):
     sections = dict(re.findall(r"(?ms)^## ([^\n]+)\n(.*?)(?=^## |\Z)", body))
     start = body.split("\n## ")[0]
     last = headings[:-1] if headings[-1:] == ["Reference files"] else headings
+    covers = hook.said_in(text)
+    files, commands = covers.get("covers-files", []), covers.get("covers-commands", [])
     items = lambda heading: len(re.findall(r"^(?:-|\d+\.) ", sections.get(heading, ""), re.M))
     checks = {
         "name: the same as the folder, in small letters, ending in -style-guide": fields.get("name") == name and re.fullmatch(r"[a-z0-9-]+-style-guide", name),
@@ -37,6 +42,10 @@ def problems(name, text):
         'description: say when to use it, with "Use it whenever"': re.search("Use (it|this) whenever", description),
         "description: at least two phrases that people type, between quotes": len(re.findall(r'"[^"]+"', description)) >= 2,
         'description: say what it is not for, with "Not for"': "Not for" in description,
+        "metadata: say with covers-files or covers-commands what the guide covers": files or commands,
+        "covers-files: put quotes around it, because a * at the start breaks the frontmatter": not files or re.search(r'^  covers-files: "[^"]+"$', parts[1], re.M),
+        "covers-files: write a.ts, a.tsx and not a.{ts,tsx}": not re.search("[{}]", "".join(files)),
+        f"covers-commands: only {', '.join(sorted(hook.KINDS))}": set(commands) <= hook.KINDS,
         "one # title, before everything else": body.strip().startswith("# ") and len(re.findall(r"^# ", body, re.M)) == 1,
         "say before the first section that the project's own rules win": re.search(r"\bwins?\b", start),
         'end with "Before you finish", then "Rails for agents", and only "Reference files" after that': last[-2:] == ["Before you finish", "Rails for agents"],
@@ -52,6 +61,7 @@ def filled_in():
     """The template, as somebody leaves it who only fills in the gaps."""
     text = re.sub(r"<!-- TODO.*?-->\n*", "", read(TEMPLATE / "SKILL.md"), flags=re.S)
     text = text.replace("<TODO topic>-style-guide", "x-style-guide")
+    text = text.replace(", or delete this line>", ">")
     return re.sub(r"<TODO ([^>]*)>", r"\1", text)
 
 
@@ -85,13 +95,9 @@ class TestGuides(unittest.TestCase):
                     self.assertIn("negative-trigger", names)
                     self.assertNotIn("TODO", read(path))
 
-    def test_the_hook_and_the_readme_know_every_guide(self):
-        spec = importlib.util.spec_from_file_location("require_guides", REPO / "hooks/require_guides.py")
-        hook = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(hook)
+    def test_the_readme_knows_every_guide(self):
         for guide in GUIDES:
             with self.subTest(guide.name):
-                self.assertIn(guide.name.removesuffix("-style-guide"), {*hook.FILES, *hook.COMMANDS}, "add it to FILES or COMMANDS in the hook")
                 self.assertIn(f"| [`{guide.name}`](style-guides/{guide.name}/SKILL.md) |", read(REPO / "README.md"))
 
 
@@ -109,6 +115,8 @@ class TestTemplate(unittest.TestCase):
         for old, new, problem in (("Not for", "Never", "Not for"), ("Use it whenever", "Use for", "Use it whenever"), ("they win", "read them", "own rules"),
                                   ("## Before you finish", "## Checks", "Before you finish"), ("## Rails for agents", "```\n## Rails for agents\n```", "Rails"),
                                   ("name: x", "name: y", "name"), ("House style for", "House style: for", "colon"), ("2. ", "", "three checks"),
+                                  ('covers-files: "*.ext, folder/*"', "covers-files: *.ext", "quotes"), ("commit, request", "push", "only branch"),
+                                  ("folder/*", "a.{ts,tsx}", "tsx}"), ("metadata:", "other:", "say with covers-files"),
                                   ("\n# ", "\n## ", "title"), ("# Topic style", "# Topic style\n" + "x" * LONGEST, "characters")):
             with self.subTest(problem):
                 self.assertIn(old, good)

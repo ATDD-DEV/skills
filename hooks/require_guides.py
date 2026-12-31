@@ -11,6 +11,12 @@ Then, once per session, the first action a guide covers is refused until Claude 
 open the guide; it cannot make sure that every rule is followed.
 When Claude Code compacts the conversation, it starts over, because the text of a guide may be cut or gone.
 
+A guide says what it covers at the top of its SKILL.md, also one that a project wrote for itself:
+
+    metadata:
+      covers-files: "*.py, templates/*.html"
+      covers-commands: commit, request
+
 It reads the event on stdin. The project's .claude/settings.json runs it, with what is in settings.json next to this file.
 
 In a project (.claude/hooks/) this file is a copy from ATDD-DEV/skills. Don't edit it there: change it in that repository,
@@ -27,7 +33,9 @@ import time
 from pathlib import Path
 
 SUFFIX = "-style-guide"
-# Which edited files, and which commands, each guide covers.
+# What the commands of a guide can be: see kind_of()
+KINDS = {"branch", "commit", "request", "tag", "issue"}
+# What a guide covers when its SKILL.md doesn't say it. Only for copies from before the guides did: don't add one here.
 FILES = {
     "django": ["*.py", "*.html"],
     "flutter": ["*.dart"],
@@ -151,6 +159,8 @@ def guides_of(folder, root):
 
 def skill_file(guide, root):
     """Where the guide is installed. None when it isn't: then Claude has no way to load it."""
+    if not re.fullmatch(r"[\w.-]+", guide):  # a path, not a name. On Windows, looking at //server/x would call that server.
+        return None
     return in_folder(guide, CONFIG / "skills") or in_folder(guide, root / ".claude/skills")
 
 
@@ -159,10 +169,81 @@ def in_folder(guide, skills):
     return next((path for name in names if (path := skills / (name + SUFFIX) / "SKILL.md").is_file()), None)
 
 
-# --- what Claude is about to do ---
+# --- what a guide covers ---
 
-def covers(guide, path):
-    return any(fnmatch.fnmatch(path, pattern) for pattern in FILES.get(guide, []))
+def said_in(text):
+    """{"covers-files": [...], "covers-commands": [...]} from the metadata at the top of a SKILL.md, without what isn't there."""
+    lines = text.splitlines()
+    if not lines or lines[0].rstrip() != "---":
+        return {}
+    found, inside_metadata, key = {}, False, None
+    for line in lines[1:]:
+        if line.rstrip() == "---":
+            return found
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line.startswith((" ", "\t")):
+            inside_metadata, key = line.split(":")[0].rstrip() == "metadata", None
+        elif not inside_metadata:
+            continue
+        elif item := re.match(r"\s*-\s+(.*)", line):
+            if key in found:
+                found[key] += values_in(item[1])
+        elif pair := re.match(r"\s*([\w-]+)\s*:(.*)", line):
+            key = pair[1]
+            if key in ("covers-files", "covers-commands"):
+                found[key] = values_in(pair[2])
+    return {}  # the end is missing, so Claude Code doesn't take it for frontmatter either
+
+
+def values_in(text):
+    """The values in "a, b", in [a, b] or in one line of a list."""
+    text = re.sub(r"\s#.*", "", " " + text).strip()
+    if text.startswith("[") and text.endswith("]"):
+        text = text[1:-1]
+    return [value for value in (value.strip(" \t\"'") for value in text.split(",")) if value]
+
+
+def patterns_of(value):
+    """How fnmatch has to look for it. Its * also matches a /, so *.py is every Python file, in any folder."""
+    value = re.sub(r"^(\./|/)+", "", value.replace("\\", "/"))
+    value += "*" if value.endswith("/") else ""
+    return {value, value.replace("**/", "")}  # **/ can also stand for no folder at all
+
+
+@functools.lru_cache(maxsize=None)
+def covered_by(guide, root):
+    """(patterns of files, kinds of commands) of this guide, in this project."""
+    said = {}
+    if path := skill_file(guide, root):
+        try:
+            with path.open(encoding="utf-8-sig", errors="replace") as f:
+                said = said_in(f.read(50_000))
+        except OSError:
+            pass
+    if not said:
+        return tuple(FILES.get(guide, ())), COMMANDS.get(guide, set())
+    files = {pattern for value in said.get("covers-files", ()) for pattern in patterns_of(value)}
+    return tuple(files), {value.lower() for value in said.get("covers-commands", ())}
+
+
+def covers(guide, path, root):
+    return any(fnmatch.fnmatch(path, pattern) for pattern in covered_by(guide, root)[0])
+
+
+@functools.lru_cache(maxsize=None)
+def guides_for(root):
+    """Every guide that can cover a file in this project, whether or not the project asks for it."""
+    installed = set()
+    for skills in (CONFIG / "skills", root / ".claude/skills"):
+        try:
+            installed |= {guide_name(name) for name in os.listdir(skills) if name.endswith(SUFFIX)}
+        except OSError:
+            pass
+    return sorted({*FILES, *installed})
+
+
+# --- what Claude is about to do ---
 
 
 def git_verb(words):
@@ -385,13 +466,13 @@ def watch(event, command, parts):
     """
     seen, guesses = {}, {}
 
-    def kinds(name):
-        return {guide for guide in FILES if covers(guide, name)}
+    def kinds(name, root):
+        return {guide for guide in guides_for(root) if covers(guide, name, root)} if root else set()
 
     def guess_all(folder):
         """For a command that changes files it only finds: any kind of file it speaks of counts."""
         for word in (w for part in parts for w in part[0]):
-            guesses.setdefault(folder, set()).update(kinds(word.split("=")[-1]))
+            guesses.setdefault(folder, set()).update(kinds(word.split("=")[-1], project_of(folder)))
 
     def add(text, folder, known, counts=False, reading=False):
         add_names(names_in(text), folder, known, counts, reading)
@@ -409,12 +490,12 @@ def watch(event, command, parts):
             path = path_from(folder, name) if clear and (known or FULL.match(name)) else None
             if path:
                 root = project_of(path.parent)
-                if root and path not in seen and kinds(inside(path, root)):
+                if root and path not in seen and kinds(inside(path, root), root):
                     seen[path] = state_of(path)
                 if counts and path in seen:
                     seen[path] = None
             elif not reading:
-                guesses.setdefault(folder, set()).update(kinds(name))
+                guesses.setdefault(folder, set()).update(kinds(name, project_of(folder)))
 
     commits = [i for i, part in enumerate(parts) if part[0] and kind_of(part[0]) == "commit"]
     for i, (words, folder, known, targets, *_) in enumerate(parts):
@@ -494,7 +575,7 @@ def edit_guides(path, only=None):
     root = project_of(path.parent) if path.is_absolute() else None
     if not root or only and not same(root, only):
         return {}
-    return {g: root for g in guides_of(path.parent, root) if covers(g, inside(path, root))}
+    return {g: root for g in guides_of(path.parent, root) if covers(g, inside(path, root), root)}
 
 
 def wanted(event):
@@ -515,7 +596,7 @@ def wanted(event):
                 folder = path_from(folder, words[words.index("-C") + 1]) or folder
             if root := project_of(folder):
                 need.update(due_at_commit(event, root) if kind == "commit" else {})
-                need.update({g: root for g in guides_of(root, root) if kind in COMMANDS.get(g, ())})
+                need.update({g: root for g in guides_of(root, root) if kind in covered_by(g, root)[1]})
         return need
     path = Path((data.get("file_path") or data.get("notebook_path") or "").replace("\\", "/"))
     # On Windows, looking at //server/x calls that server and can log in to it. The user hasn't approved the edit yet, so

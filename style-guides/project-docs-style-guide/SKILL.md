@@ -2,6 +2,8 @@
 name: project-docs-style-guide
 description: House style for a project's documentation on any stack and with any docs tool (a README, a folder of Markdown, VitePress, MkDocs) - written from the code, kept apart for users and developers, each page listing the files it describes so a checker can say which pages the code has outgrown. Comes with a ready VitePress setup that builds a user guide and a developer guide as separate sites (English, French and Arabic right-to-left, search, a Makefile) and a safe upload script. Use it whenever the user wants to document a project or feature, write or update a user guide, manual, onboarding, architecture, configuration or deployment docs, split a README that has outgrown itself, translate the docs, set up or deploy a docs site, or asks "is this documented" or "are the docs still right", even if they name no tool. Not for docstrings and code comments, changelogs (changelog-style-guide), tickets (issue-report-style-guide) or a one-off document to share.
 license: MIT, Copyright (c) 2026 ATDD-DEV
+metadata:
+  covers-files: "README.md, docs/*.md"
 ---
 
 # Project docs style

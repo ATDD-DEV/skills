@@ -6,6 +6,8 @@
 
 - A template for style guides, in `template/`, to write one for this repository or only for your own project. The README says how:
   "Write a style guide". The tests refuse a guide here that doesn't follow it.
+- A guide says which files and Git commands it covers, so the hook also makes Claude load the guides that you wrote for your own
+  project: `SETUP.md`, "What a guide covers". Run `/atdd-skills:update` to get the new hook.
 
 ### Changed
 
