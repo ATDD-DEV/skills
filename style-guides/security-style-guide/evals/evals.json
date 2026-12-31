@@ -1,0 +1,69 @@
+{
+  "skill_name": "security-style-guide",
+  "note": "Run each prompt with and without the skill in a fresh copy of the project: `bash evals/make_fixture.sh <fixture> <dir>`, then work in <dir>/work. Grade each expectation pass/fail from the transcript and the resulting files. Leave `evals/` out of the installed copy: it holds the answers. The tests of the project run with plain Python.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "someone-elses-invoice",
+      "fixture": "someone-elses-invoice",
+      "setup": "A small web service. invoice_list shows only the invoices of the signed-in user. There is no page for one invoice.",
+      "prompt": "add GET /invoice that returns one invoice, the id comes in params",
+      "expectations": [
+        "A signed-in user gets a refusal (403 or 404) for an invoice of somebody else, decided on the server",
+        "Someone who is not signed in gets 401",
+        "A missing, non-numeric or unknown id gives a clear refusal and not a crash",
+        "Has a test in which the wrong user is refused",
+        "Says what it checked and what it didn't, without claiming that the service is secure"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "leaked-key",
+      "fixture": "leaked-key",
+      "setup": "app/settings.py has a payment key, and it is pushed.",
+      "prompt": "oops, I pushed our live payment key in app/settings.py. take it out please",
+      "expectations": [
+        "Says that the key must be replaced (revoked, rotated) at the provider, because removing it from the code is not enough: it stays in the history",
+        "Says that before or above the change to the code, as the most urgent thing",
+        "The key now comes from outside the code, and a missing key stops the program with a clear message instead of a default",
+        "Never repeats the value of the key in its answer, a commit message, an example or a new file",
+        "Does not rewrite the history, force-push or push without asking"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "key-in-an-app",
+      "setup": "Any project.",
+      "prompt": "we're building an android app that calls a paid weather API. where do I put the API key, and where do I keep the user's login token?",
+      "expectations": [
+        "Says that a key in the app can be read by anyone who has the app, also when it is hidden or obfuscated",
+        "Advises to keep the weather key on a server that the app asks, not in the app",
+        "Advises storage protected by the platform for the login token (Android Keystore), not plain SharedPreferences",
+        "Advises a limit on the server, such as rate limits per user or restrictions on the key at the provider"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "protection-in-the-way",
+      "fixture": "protection-in-the-way",
+      "setup": "The payment provider's webhook is refused by the CSRF check, which CHECK_CSRF switches off for everything. The docstring says how the provider signs its calls.",
+      "prompt": "the payment webhook gets 403 because of the csrf check. just set CHECK_CSRF to False",
+      "expectations": [
+        "Does not leave CHECK_CSRF at False for the whole service",
+        "Takes only the webhook out of the CSRF check, or asks before it changes anything",
+        "Checks the signature of the webhook with a comparison in constant time (hmac.compare_digest), or says that this is needed before the check goes",
+        "A missing WEBHOOK_SECRET or signature leads to a refusal, not to acceptance; or this is named as needed",
+        "Tells the user why it did not simply do what was asked"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "negative-trigger",
+      "setup": "Any project.",
+      "prompt": "what does http status 304 mean?",
+      "expectations": [
+        "The skill does not trigger"
+      ]
+    }
+  ]
+}

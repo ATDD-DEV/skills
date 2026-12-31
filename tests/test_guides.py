@@ -1,7 +1,10 @@
 """Every guide follows template/SKILL.md, so that Claude finds it, checks its own work and knows where to stop."""
 import importlib.util
 import json
+import os
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -13,8 +16,7 @@ hook = importlib.util.module_from_spec(HOOK)
 HOOK.loader.exec_module(hook)
 # After Claude Code compacts a conversation, it keeps the first 5,000 tokens of a skill. This is well below that.
 LONGEST = 16_000
-# These two are older than the rule. Take a guide out when it gets its evals, and never add one.
-WITHOUT_EVALS = {"django-style-guide", "security-style-guide"}
+BASH = "bash" if os.name != "nt" else str(Path(subprocess.check_output(["git", "--exec-path"], text=True).strip()).parents[2] / "bin/bash.exe")
 
 
 def read(path):
@@ -85,15 +87,22 @@ class TestGuides(unittest.TestCase):
     def test_every_guide_has_evals(self):
         for guide in GUIDES:
             with self.subTest(guide.name):
-                path = guide / "evals/evals.json"
-                self.assertEqual(path.is_file(), guide.name not in WITHOUT_EVALS)
-                if path.is_file():
-                    data = json.loads(read(path))
-                    names = [e["name"] for e in data["evals"]]
-                    self.assertEqual(data["skill_name"], guide.name)
-                    self.assertGreaterEqual(len(names), 3)
-                    self.assertIn("negative-trigger", names)
-                    self.assertNotIn("TODO", read(path))
+                text = read(guide / "evals/evals.json")
+                data = json.loads(text)
+                names = [e["name"] for e in data["evals"]]
+                self.assertEqual(data["skill_name"], guide.name)
+                self.assertGreaterEqual(len(names), 3)
+                self.assertIn("negative-trigger", names)
+                self.assertNotIn("TODO", text)
+
+    def test_the_projects_of_the_evals_can_be_built(self):
+        """For the guides without scripts. The others do this in their own tests."""
+        for guide in (g for g in GUIDES if not (g / "tests").is_dir() and "<eval-name>" in read(g / "evals/make_fixture.sh")):
+            for name in [e["fixture"] for e in json.loads(read(guide / "evals/evals.json"))["evals"] if "fixture" in e]:
+                with self.subTest(guide.name, eval=name), tempfile.TemporaryDirectory() as folder:
+                    done = subprocess.run([BASH, (guide / "evals/make_fixture.sh").as_posix(), name, Path(folder).as_posix()], capture_output=True, text=True)
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    self.assertTrue((Path(folder) / "work/CLAUDE.md").is_file())
 
     def test_the_readme_knows_every_guide(self):
         for guide in GUIDES:
