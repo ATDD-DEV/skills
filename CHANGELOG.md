@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.3.1 - 2026-12-31
+
+Run `/atdd-skills:update` in each project that has `task-workflow-style-guide`. The other guides are the same as in v0.3.0.
 
 ### Fixed
 
