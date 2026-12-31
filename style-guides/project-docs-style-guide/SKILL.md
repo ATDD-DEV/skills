@@ -1,6 +1,6 @@
 ---
 name: project-docs-style-guide
-description: House style for a project's documentation on any stack and with any docs tool (a README, a folder of Markdown, VitePress, MkDocs) - written from the code, kept apart for users and developers, each page listing the files it describes so a checker can say which pages the code has outgrown. Comes with a ready VitePress setup that builds a user guide and a developer guide as separate sites (English, French and Arabic right-to-left, search, a Makefile) and a safe upload script. Use it whenever the user wants to document a project or feature, write or update a user guide, manual, onboarding, architecture, configuration or deployment docs, split a README that has outgrown itself, translate the docs, set up or deploy a docs site, or asks whether the docs are still right after a change, even if they name no tool. Not for docstrings and code comments, changelogs (changelog-style-guide), tickets (issue-report-style-guide) or a one-off document to share.
+description: House style for a project's documentation on any stack and with any docs tool (a README, a folder of Markdown, VitePress, MkDocs) - written from the code, kept apart for users and developers, each page listing the files it describes so a checker can say which pages the code has outgrown. Comes with a ready VitePress setup that builds a user guide and a developer guide as separate sites (English, French and Arabic right-to-left, search, a Makefile) and a safe upload script. Use it whenever the user wants to document a project or feature, write or update a user guide, manual, onboarding, architecture, configuration or deployment docs, split a README that has outgrown itself, translate the docs, set up or deploy a docs site, or asks "is this documented" or "are the docs still right", even if they name no tool. Not for docstrings and code comments, changelogs (changelog-style-guide), tickets (issue-report-style-guide) or a one-off document to share.
 license: MIT, Copyright (c) 2026 ATDD-DEV
 ---
 
@@ -76,8 +76,7 @@ Where that block would show, as in a README, a comment does the same: `<!-- sour
 3. **Write each page from its sources.**
 4. **Run the commands you document,** in a throwaway copy, after saying what you will run and why
    (`references/writing.md`, section 9). Never on the user's own data or containers.
-5. **Check:** build the guides if there are any, then run `check_docs.py`. Report what you wrote, what you did not run,
-   what is still open, the command that opens the docs, and where a build puts its files.
+5. **Check:** "Before you finish", below.
 
 ## Keeping docs true
 
@@ -129,6 +128,18 @@ repositories.
 
 In the template each guide is a site of its own, and `release.sh` uploads one marked `internal: true` only behind a
 password. With another tool, check the output itself: search the built files for a sentence from an internal page.
+
+## Before you finish
+
+Check the result. Fix what fails, then check again.
+
+1. The guides build, if there are any.
+2. `check_docs.py` names no page that you touched ("Keeping docs true").
+3. Does each name of a setting, command, menu or button come from a file you read, and is each command that nobody ran marked
+   "not run"?
+4. Is there no password, key, customer name or private address on the page or in its screenshots?
+
+Report what you wrote, what you did not run, what is still open, the command that opens the docs, and where a build puts its files.
 
 ## Rails for agents
 

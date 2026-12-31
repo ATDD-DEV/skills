@@ -7,6 +7,11 @@
 - Merge a pull request only when the user says so.
 - The GitHub ruleset in `.github/rulesets/main.json` refuses everything else. Never switch it off or go around it.
 
+## Guides
+
+- A guide follows `template/SKILL.md`, and `tests/test_guides.py` checks it. To write one: `README.md`, "Write a style guide".
+- To change what every guide must have, change the template, the test and all the guides in one pull request.
+
 ## Versioning
 
 - Scheme: semver, tags `vX.Y.Z`. Between releases, `main` has the next version with `-dev`.

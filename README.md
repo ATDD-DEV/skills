@@ -70,17 +70,29 @@ claude plugin update atdd-skills@atdd-dev
 The guides have no version of their own: each command copies them from the newest release, and `/atdd-skills:list_style` shows
 which of yours are outdated. What is on `main` but not released yet reaches nobody.
 
-## Add or change a skill
+## Write a style guide
 
-Create `style-guides/<name>/SKILL.md` with `name:` (the same as the folder), `description:` and `license:` in its frontmatter.
-To try it before you push, copy its folder into the `.claude/skills` folder of a project.
+Every guide has the same parts, from [`template/`](template/SKILL.md): when to use it, the rules, "Before you finish" and "Rails for
+agents". So Claude knows when to load it, checks its own work against it, and knows where to stop and ask.
 
-After changing a skill's scripts, run its tests:
+1. Copy the folder `template` to `style-guides/<topic>-style-guide`.
+2. Write the prompts in `evals/evals.json` first, and try them without the guide. What Claude does wrong is what the guide is for.
+3. Fill in `SKILL.md`: replace each `TODO`, and follow and then delete the comments.
+4. Try the same prompts with the guide: copy its folder, without `evals`, into `.claude/skills` of a test project. Change the guide
+   until Claude does what you expect.
+5. Add the guide to the table at the top of this page, and to `FILES` or `COMMANDS` in `hooks/require_guides.py`: which files or Git
+   commands Claude may not touch before it has loaded the guide. Add a line to the changelog.
+6. Run the tests. They say what is missing or differs from the template:
 
 ```bash
-python3 -m unittest discover -s style-guides/<skill>/tests
-python3 -m unittest discover -s tests                        # after changing the hook, the plugin or SETUP.md
+python3 -m unittest discover -s tests                        # after any change to a guide, the hook, the plugin or SETUP.md
+python3 -m unittest discover -s style-guides/<guide>/tests   # after changing the scripts of a guide
 ```
+
+**A guide for your own project only** follows the same template. Put it in the project, in
+`.claude/skills/<topic>-style-guide/SKILL.md`, with your own license or none, and add its name to the `Style guides` line in the
+project's `CLAUDE.md`. The `/atdd-skills` commands leave it alone. The hook doesn't know which files it covers, so it never stops
+Claude for it: Claude loads it because of its description, and that line.
 
 On Windows, write `python` instead of `python3`. Every pull request also runs all the tests on Linux, macOS and Windows. Only the
 tests of the docs site's `release.sh` are skipped on Windows, because Git Bash has no `rsync` and `zip`.

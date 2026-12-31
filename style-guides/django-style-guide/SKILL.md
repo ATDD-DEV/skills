@@ -1,6 +1,6 @@
 ---
 name: django-style-guide
-description: ATDD-DEV house style for Django code — thin models and forms, business logic in a per-app services.py, thin views, and reusable template components (navbar, footer, product card, form fields…) split into partial files pulled in with {% include %}. Use this whenever writing or changing Django code — adding a model, form, view, feature, page or template — and whenever the user asks to refactor, clean up, restructure, "make it cleaner", slim down a fat model/view/form, move logic out of views, or split up a big template, even if they don't mention services or partials by name.
+description: ATDD-DEV house style for Django code — thin models and forms, business logic in a per-app services.py, thin views, and reusable template components (navbar, footer, product card, form fields…) split into partial files pulled in with {% include %}. Use this whenever writing or changing Django code — adding a model, form, view, feature, page or template — and whenever the user asks to refactor, clean up, restructure, "make it cleaner", "split this template", slim down a fat model/view/form, move logic out of views, or split up a big template, even if they don't mention services or partials by name. Not for who may see or change what, secrets and other security rules, which are in security-style-guide.
 license: MIT, Copyright (c) 2026 ATDD-DEV
 ---
 
@@ -15,6 +15,9 @@ reused on its own.
 4. **Settings are split into four files**: `base.py` holds all shared config, and `dev.py`, `staging.py` and `production.py` each only import from it and override what differs (see section 0).
 
 Views are the glue: read the request, run the form, call a service, render or redirect.
+
+If the project has written rules of its own (in its `CLAUDE.md`, `AGENTS.md` or a style document), they win. Say where you
+deviate. Old code that does it another way is not a rule: see "Refactoring existing code".
 
 Apply this both when writing new code and when refactoring existing code. For new code,
 just write it this way. For refactors, see "Refactoring existing code" below.
@@ -188,8 +191,7 @@ Including components:
   ```
 
   Never continue a `{#` onto the next line. Use `{% comment %}…{% endcomment %}` only to
-  switch off a block of markup, not for notes. After editing templates, check with
-  `grep -rnP '\{#(?!.*#\})' --include=*.html .` (it lists any `{#` left open on its line).
+  switch off a block of markup, not for notes.
 
 ---
 
@@ -212,5 +214,21 @@ rules, move things in small, behavior-preserving steps:
 7. Tell the user what moved where, in a short list (`Order.save() number generation →
    order/services.py:generate_order_number`).
 
-Scope: when fixing something unrelated, don't refactor the whole app uninvited — fix what
-you touch and mention other spots that break the style so the user can decide.
+## Before you finish
+
+Check the result. Fix what fails, then check again.
+
+1. The project's tests pass, and `python manage.py makemigrations --check` shows no migration that you didn't mean to make.
+2. Does each business rule you wrote sit in a service, with a test that calls the service directly?
+3. Is every model, form and view you touched free of the work of a service: creating several objects, sending mail,
+   starting tasks?
+4. `grep -rnP '\{#(?!.*#\})' --include=*.html .` prints nothing: it lists each `{#` left open on its line.
+5. Is each setting you added in `base.py`, unless it differs per environment, and does no secret have a default?
+
+Say what you ran and what you didn't.
+
+## Rails for agents
+
+- **Don't refactor uninvited.** When fixing something unrelated, fix what you touch, and mention other spots that break the
+  style so the user can decide.
+- **A refactor changes no behavior and no schema.** If it can't be done without, stop and show what would change.

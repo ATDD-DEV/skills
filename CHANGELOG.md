@@ -2,8 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- A template for style guides, in `template/`, to write one for this repository or only for your own project. The README says how:
+  "Write a style guide". The tests refuse a guide here that doesn't follow it.
+
 ### Changed
 
+- Every guide now ends with "Before you finish": checks that Claude does on its own work, and then says what it didn't check.
+  Run `/atdd-skills:update` to get it.
+- `django-style-guide`: written rules of the project win over the guide. Claude says so when it does something else.
 - In this repository, the guides are now in the folder `style-guides`, no longer in the top folder. Nothing changes in your
   projects: the commands still recognise the copies you have, and the move alone doesn't make a guide outdated. A link to a guide
   on `main` needs `style-guides/` in it.
