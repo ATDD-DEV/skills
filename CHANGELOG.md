@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- `task-workflow-style-guide`: `install_hooks.sh` no longer protects `main` in all your repositories when Git uses one hooks folder
+  for them (`core.hooksPath`). It installs nothing there until you agree. If it did that before: delete `reference-transaction` and
+  `pre-push` from the folder that `git config core.hooksPath` shows, if they contain `dz-protect-main` (#75).
 - `task-workflow-style-guide`: when commits landed on `main` by mistake, Claude puts them on a branch, then shows them and asks before
   it moves `main` back. Before, it moved `main` without asking (#98).
 

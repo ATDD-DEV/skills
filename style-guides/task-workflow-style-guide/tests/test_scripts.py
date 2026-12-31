@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 # On Windows, plain "bash" starts the one of WSL. The scripts are for Git Bash, which comes with Git.
@@ -300,6 +301,80 @@ class TestHooks(Project):
 
     def test_reinstall_is_idempotent(self):
         self.assertEqual(install_hooks(self.work).returncode, 0)
+
+
+class TestHooksFolder(Project):
+    """core.hooksPath can point to one folder for many repositories. A hook there works in all of them (#75)."""
+
+    def setUp(self):
+        super().setUp()
+        config = mock.patch.dict(os.environ, GIT_CONFIG_GLOBAL=str(self.d / "gitconfig"))
+        config.start()
+        self.addCleanup(config.stop)
+        self.repo, self.shared = self.d / "a", self.d / "shared"
+        git(self.d, "init", "-q", str(self.repo))
+
+    def for_all_repositories(self, path):
+        git(self.d, "config", "--global", "core.hooksPath", path)
+
+    def assertRefused(self, r, folder):
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        self.assertIn("other repositories", r.stderr)
+        self.assertIn("--shared", r.stderr)
+        self.assertEqual(list(folder.glob("*")), [])
+
+    def test_shared_folder_is_left_alone(self):
+        self.for_all_repositories(self.shared.as_posix())
+        self.assertRefused(install_hooks(self.repo), self.shared)
+        self.assertFalse(self.shared.exists())
+        self.shared.mkdir()
+        self.assertRefused(install_hooks(self.repo), self.shared)
+
+    def test_force_is_not_a_yes_to_the_shared_folder(self):
+        self.shared.mkdir()
+        self.for_all_repositories(self.shared.as_posix())
+        self.assertRefused(install_hooks(self.repo, "--force"), self.shared)
+
+    def test_shared_folder_inside_this_repository(self):
+        folder = self.repo / "hooks"
+        folder.mkdir()
+        self.for_all_repositories(folder.as_posix())
+        self.assertRefused(install_hooks(self.repo), folder)
+
+    def test_folder_outside_that_only_this_repository_names(self):
+        self.shared.mkdir()
+        for path in (self.shared.as_posix(), "../shared"):
+            git(self.repo, "config", "core.hooksPath", path)
+            self.assertRefused(install_hooks(self.repo), self.shared)
+
+    def test_shared_installs_after_a_yes(self):
+        self.for_all_repositories(self.shared.as_posix())
+        r = install_hooks(self.repo, "--shared")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(sorted(h.name for h in self.shared.iterdir()), ["pre-push", "reference-transaction"])
+
+    def test_own_folder_needs_no_yes(self):
+        """A relative path is another folder in each repository, also when it is set for all of them."""
+        self.for_all_repositories(".githooks")
+        (self.repo / "sub").mkdir()
+        self.assertEqual(install_hooks(self.repo / "sub").returncode, 0)
+        self.assertTrue((self.repo / ".githooks/pre-push").is_file())
+
+    def test_the_way_out_it_names_works(self):
+        self.for_all_repositories(self.shared.as_posix())
+        said = install_hooks(self.repo).stderr
+        command = re.search(r"git config core\.hooksPath .*", said)
+        self.assertIsNotNone(command, said)
+        self.assertEqual(run([BASH, "-c", command[0]], self.repo).returncode, 0)
+        self.assertEqual(install_hooks(self.repo).returncode, 0)
+        self.assertTrue((self.repo / ".git/hooks/pre-push").is_file())
+        self.assertFalse(self.shared.exists())
+
+    def test_worktree_uses_the_folder_of_its_repository(self):
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "x")
+        git(self.repo, "worktree", "add", "-q", str(self.d / "tree"))
+        self.assertEqual(install_hooks(self.d / "tree").returncode, 0)
+        self.assertTrue((self.repo / ".git/hooks/pre-push").is_file())
 
 
 class TestTriageAgainstOrigin(Project):

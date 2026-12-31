@@ -188,6 +188,9 @@ release script that has to commit on `main` (a version bump): run it with that, 
 in "Committed on main" and send it as a request. If an existing hook is in the way, `install_hooks.sh` (git 2.28 or later) leaves it alone and
 says so; call ours from it, or use `--force` (keeps a `.bak`).
 
+If `core.hooksPath` names a folder that other repositories may use too, the script installs nothing and shows two ways:
+hooks for this repository only, or `--shared` for all that use the folder. Ask the user; never pick `--shared` yourself.
+
 Per repository, on the code host: allow merge commits only, delete branches on merge, and protect `main` if the plan
 allows it (the adapter says where). Protection on the server is the real lock; the hooks cover one clone.
 

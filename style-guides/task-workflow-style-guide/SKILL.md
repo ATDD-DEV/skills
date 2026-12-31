@@ -81,7 +81,8 @@ start, `references/git.md`, "Without Bash", has the same for both scripts.
   and rename it when the ID is known, before the first push: `git branch -m fix/42-<slug>`.
 - **More than one person or agent:** check that nobody has the task, then assign it to yourself before branching.
 - **Hooks missing or outdated:** offer `bash <skill-dir>/scripts/install_hooks.sh .` once. They refuse anything local
-  landing on `main`, and any push to it.
+  landing on `main`, and any push to it. If it says that other repositories use the hooks folder, ask which way the user
+  wants; `--shared` only after their yes.
 
 ## Logging tasks
 
