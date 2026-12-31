@@ -195,6 +195,14 @@ class TestWhatAGuideCovers(Base):
         self.write(self.shop / "api/a.xyz", "changed by make.py")
         self.assertEqual(self.refused("Bash", "git commit -am x", cwd=self.shop), ["acme"])
 
+    def test_a_guide_does_not_cover_its_own_folder(self):
+        """Or Claude has to load it before it can update it. On Windows, CHANGELOG* also matches changelog-style-guide."""
+        self.guide('metadata:\n  covers-files: "*"\n')
+        self.assertEqual(self.covered(".claude/skills/acme-style-guide/.copied-from", ".claude/skills/other-style-guide/SKILL.md", "acme.py"),
+                         [".claude/skills/other-style-guide/SKILL.md", "acme.py"])
+        for name in (".copied-from", "SKILL.md"):
+            self.assertEqual(self.refused("Write", self.project / ".claude/skills/changelog-style-guide" / name), [], name)
+
     def test_only_where_the_project_asks_for_it(self):
         self.guide('metadata:\n  covers-files: "*"\n', name="other")
         self.assertEqual(self.refused("Edit", self.shop / "a.py"), [])

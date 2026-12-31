@@ -228,7 +228,8 @@ def covered_by(guide, root):
 
 
 def covers(guide, path, root):
-    return any(fnmatch.fnmatch(path, pattern) for pattern in covered_by(guide, root)[0])
+    """Never the guide's own folder: Claude would have to load a guide before it can update it."""
+    return any(fnmatch.fnmatch(path, pattern) for pattern in covered_by(guide, root)[0]) and f"/{guide}{SUFFIX}/" not in f"/{path.lower()}"
 
 
 @functools.lru_cache(maxsize=None)
