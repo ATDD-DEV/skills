@@ -2,6 +2,9 @@
 name: <TODO topic>-style-guide
 description: House style for <TODO what it is about> - <TODO the main things it decides>. Use it whenever <TODO the work that needs it> ("<TODO what people type>", "<TODO another way they say it>"), even if the user does not mention a style. Not for <TODO the work next to it>, which is <TODO other guide>.
 license: MIT, Copyright (c) 2026 ATDD-DEV
+metadata:
+  covers-files: "<TODO *.ext, folder/*, or delete this line>"
+  covers-commands: <TODO commit, request, or delete this line>
 ---
 
 <!-- TODO Replace each TODO in angle brackets, follow each comment like this one, then delete the comment.
@@ -10,6 +13,13 @@ The description is all that Claude sees before it loads the guide, so it decides
 - What it covers, then "Use it whenever", then "Not for". At most 1,024 characters.
 - Between quotes, the words people really type: "make it cleaner", not "refactoring requests".
 - No colon followed by a space: that breaks the frontmatter.
+
+"metadata" is for the hook: before Claude changes these files or runs these commands, it has to load the guide. Delete the line that
+you don't need, and keep at least one.
+- covers-files: paths from the project's top folder, with commas between them. A * stands for anything, folders too: "*.py" is every
+  Python file, "api/*" is everything in api. Keep the quotes: without them, a * at the start breaks the frontmatter.
+- covers-commands: any of branch, commit, request (a pull or merge request), tag and issue.
+Cover the work that the guide is about, and no more: each file that it doesn't help with costs a guide that is loaded for nothing.
 
 Write for Claude, which knows the subject already. Leave out what it would do right without you. Keep what is your choice, what it
 gets wrong, and why: with the reason, it also decides well in a case that you didn't think of. -->

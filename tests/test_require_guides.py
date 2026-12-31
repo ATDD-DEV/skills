@@ -154,6 +154,80 @@ class TestEdits(Base):
         self.assertEqual(self.refused("Edit", tree / "a.py"), ["django"])
 
 
+class TestWhatAGuideCovers(Base):
+    """A guide says it in its SKILL.md. So the hook also works for a guide that a project wrote for itself."""
+
+    def guide(self, metadata, name="acme", frontmatter="---\nname: x\ndescription: d\n{}---\n\n# x\n"):
+        self.write(self.shop / f".claude/skills/{name}-style-guide/SKILL.md", frontmatter.format(metadata))
+
+    def setUp(self):
+        super().setUp()
+        self.shop = self.make("shop", "- Style guides: acme-style-guide\n")
+
+    def covered(self, *names):
+        return [name for name in names if self.refused("Edit", self.shop / name) == ["acme"]]
+
+    def test_files(self):
+        names = ("a.py", "api/a.py", "api/v1/a.ts", "web/api/a.ts", "Dockerfile", "ops/Dockerfile", "README.md")
+        for value, found in (('"*.py"', ["a.py", "api/a.py"]), ('"api/*"', ["api/a.py", "api/v1/a.ts"]), ('"api/"', ["api/a.py", "api/v1/a.ts"]),
+                             ("'./api/*.ts, *.md'  # ours", ["api/v1/a.ts", "README.md"]), ('["*.md", "a.py"]', ["a.py", "README.md"]),
+                             ('\n    - "*.md"\n\n    # ours\n    - a.py', ["a.py", "README.md"]), ('"api/**/*.py, **/Dockerfile"', ["api/a.py", "Dockerfile", "ops/Dockerfile"]),
+                             ('"api\\*.ts"', ["api/v1/a.ts"]), ('""', [])):
+            with self.subTest(value):
+                self.guide(f"metadata:\n  team: web\n  covers-files: {value}\n  other: x\n")
+                self.assertEqual(self.covered(*names), found)
+
+    def test_loaded_then_free(self):
+        self.guide('metadata:\n  covers-files: "*.py"\n')
+        self.load("acme-style-guide")
+        self.assertEqual(self.refused("Edit", self.shop / "a.py"), [])
+
+    def test_commands(self):
+        self.guide("metadata:\n  covers-commands: Tag, request\n")
+        for command, guides in (("git tag v1", ["acme"]), ("gh pr create", ["acme"]), ("git commit -m x", []), ("gh issue create", [])):
+            self.assertEqual(self.refused("Bash", command, cwd=self.shop), guides, command)
+
+    def test_files_changed_from_the_shell(self):
+        self.guide('metadata:\n  covers-files: "api/*.xyz"\n')
+        self.assertEqual(self.refused("Bash", "echo x > api/a.xyz", cwd=self.shop, session="write"), ["acme"])
+        self.assertEqual(self.refused("Bash", "python make.py api/a.xyz", cwd=self.shop), [])
+        self.assertEqual(self.refused("Bash", "git commit -am x", cwd=self.shop), [])
+        self.write(self.shop / "api/a.xyz", "changed by make.py")
+        self.assertEqual(self.refused("Bash", "git commit -am x", cwd=self.shop), ["acme"])
+
+    def test_only_where_the_project_asks_for_it(self):
+        self.guide('metadata:\n  covers-files: "*"\n', name="other")
+        self.assertEqual(self.refused("Edit", self.shop / "a.py"), [])
+
+    def test_the_guide_decides_and_not_the_list_in_the_hook(self):
+        django = self.make("django", "- Style guides: django\n")
+        for text, found in (('---\nname: x\nmetadata:\n  covers-files: "*.txt"\n---\n', [[], ["django"]]), ("---\nname: x\n---\n", [["django"], []])):
+            self.write(self.claude / "skills/django-style-guide/SKILL.md", text)  # the second is a copy from before guides could say it
+            self.assertEqual([self.refused("Edit", django / name) for name in ("a.py", "a.txt")], found)
+
+    def test_what_is_no_metadata_counts_for_nothing(self):
+        line = 'covers-files: "*"\n'
+        for frontmatter in ("---\nname: x\n---\nmetadata:\n  " + line, "---\n" + line + "---\n", "---\nother:\n  " + line + "---\n", "---\nmetadata:\n  " + line, "", "---"):
+            with self.subTest(frontmatter):
+                self.guide("", frontmatter=frontmatter)
+                self.assertEqual(self.covered("a.py"), [])
+
+    @unittest.skipUnless(os.name == "nt", "only Windows calls a server because of a path")
+    def test_a_path_instead_of_a_name_is_not_looked_at(self):
+        """A path with \\\\?\\ in front stands in for a server, so that this test calls nobody."""
+        self.guide('metadata:\n  covers-files: "*"\n')
+        for start in ("\\\\?\\", "//?/"):
+            name = start + str(self.shop / ".claude/skills/acme-style-guide")
+            other = self.make(f"other{len(name)}{start[0] == '/'}", f"- Style guides: {name}\n")
+            self.assertEqual(self.refused("Edit", other / "a.py"), [], name)
+
+    def test_a_path_out_of_the_folder_is_not_looked_at(self):
+        self.write(self.tmp / "acme-style-guide/SKILL.md", '---\nmetadata:\n  covers-files: "*"\n---\n')
+        for number, name in enumerate(("../../../acme-style-guide", str(self.tmp / "acme-style-guide"))):
+            other = self.make(f"path{number}", f"- Style guides: {name}\n")
+            self.assertEqual(self.refused("Edit", other / "a.py"), [], name)
+
+
 class TestRenamed(Base):
     """task-to-merge became task-workflow. Projects that still use the old name must stay covered."""
 

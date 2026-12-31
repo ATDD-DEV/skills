@@ -252,6 +252,22 @@ the guide may be gone then.
   that a script made, does not.
 - A commit asks only for the guides of files in the project that is committed.
 
+### What a guide covers
+
+Each guide says it at the top of its `SKILL.md`, also a guide that you wrote for your own project:
+
+```yaml
+metadata:
+  covers-files: "*.py, templates/*.html"
+  covers-commands: commit, request
+```
+
+- `covers-files`: paths from the project's top folder, with commas between them. A `*` stands for anything, folders too, so `*.py` is
+  every Python file and `api/*` is everything in `api`. **Keep the quotes:** without them, a `*` at the start breaks the top of the
+  file, and Claude no longer sees the guide's description either.
+- `covers-commands`: any of `branch`, `commit`, `request` (a pull or merge request), `tag` and `issue`.
+- A guide that has neither never stops Claude. Copies of our guides from before they said it are still covered as before.
+
 ### Other guides for one folder
 
 The nearest line decides. So a folder can ask for other guides than the rest of the project, or for none: give it a `CLAUDE.md`
