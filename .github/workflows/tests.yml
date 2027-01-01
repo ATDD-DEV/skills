@@ -21,10 +21,12 @@ jobs:
     strategy:
       fail-fast: false  # a failure on one system must not hide what happens on the others
       matrix:
+        # .github/rulesets/main.json requires checks by these names. After a rename, no pull request can be merged until it has the new one.
         include:
           - { name: Linux, os: ubuntu-latest, python: python3 }
           # What every Mac has: Bash 3.2, and Apple's Python 3.9, the oldest version that the hook supports.
-          - { name: macOS, os: macos-latest, python: /usr/bin/python3 }
+          # An Intel machine, because GitHub often has no Apple one free, which macos-latest asks for: it gives up after 15 minutes (#80).
+          - { name: macOS, os: macos-15-intel, python: /usr/bin/python3 }
           # The tests run the scripts in Git Bash, on files with the line endings that Git for Windows writes.
           - { name: Windows, os: windows-latest, python: python }
     steps:
