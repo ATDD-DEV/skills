@@ -14,6 +14,8 @@
   reads a block with four or more backticks to its end (#74).
 - `project-docs-style-guide`: on Windows, `check_docs.py` no longer stops with an error when the sources of a page match hundreds of
   files (#73).
+- `project-docs-style-guide`: `check_docs.py --since` now works for docs that are a VitePress guide. It stopped with an error, or,
+  when the guide has translations, could leave out the changed code that no page lists.
 
 ## v0.3.1 - 2026-12-31
 

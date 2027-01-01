@@ -278,6 +278,20 @@ class TestVitePress(Base):
         self.assertIn("untranslated   ar: 1 page(s) of docs/user_guide: orders.md", out)
         self.assertIn("unreviewed     ar: 1 draft translation(s): ar/index.md", out)
 
+    def test_since_names_changed_code_that_no_page_lists(self):
+        for number, languages in enumerate(((), ("ar",), ("ar", "zu"))):
+            with self.subTest(languages):
+                self.git("switch", "-qC", f"base{number}")
+                self.menu("/", "/orders", *(f"/{code}/" for code in languages), extra="".join(f"  {code}: {{}},\n" for code in languages))
+                for code in languages:
+                    self.page(f"{self.GUIDE}{code}/index.md", "[]")
+                self.write("app/orders.py", "x = 1\n"); self.commit()
+                self.git("switch", "-qC", "feat")
+                self.write("app/orders.py", f"x = 2{number}\n"); self.commit()
+                out = self.check("--since", f"base{number}")
+                self.assertIn("undocumented   changed code no page lists: app/orders.py", out)
+                self.assertIn(f"{len(languages)} translated locale(s): 0 error(s), 0 warning(s)", out)
+
     def test_a_short_folder_name_is_not_a_language(self):
         self.page(self.GUIDE + "db/tables.md", "[]")
         self.menu("/", "/orders", "/db/tables"); self.commit()

@@ -389,7 +389,7 @@ def main() -> None:
     for guide in guides:
         config = menu_and_config(guide)
         english_pages = [p for p in pages if p.is_relative_to(guide) and language_of(p, guide, config) is None]
-        for locale in sorted({code for p in pages if p.is_relative_to(guide) and (code := language_of(p, guide, config))}):
+        for locale in sorted({language_of(p, guide, config) for p in pages if p.is_relative_to(guide)} - {None}):
             locales.add(locale)
             translated = [p for p in pages if p.is_relative_to(guide / locale)]
             drafts = [p.relative_to(guide).as_posix() for p in translated if not parse_page(p).reviewed]
