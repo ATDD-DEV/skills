@@ -10,6 +10,8 @@
   - a pull request with the repository first: `gh -R owner/name pr create`
   - any of them behind `timeout`, `env`, `nice`, `nohup` or `sudo -u name`, after `elif`, as `git.exe`, or in a PowerShell block such as
     `if ($?) {git commit}`
+- `project-docs-style-guide`: `check_docs.py` no longer reports example links in a code block that is in a list or a quote. It also
+  reads a block with four or more backticks to its end (#74).
 
 ## v0.3.1 - 2026-12-31
 
