@@ -677,7 +677,7 @@ class TestShellWrites(Base):
             with self.subTest(command[:10]):
                 start = time.monotonic()
                 self.refused("Bash", command)
-                self.assertLess(time.monotonic() - start, 5)  # Claude Code stops the hook after 15 seconds
+                self.assertLess(time.monotonic() - start, 10)  # Claude Code stops the hook after 15 seconds. GitHub's Intel Macs need up to 7.
 
 
 class TestLongFiles(Base):
