@@ -329,6 +329,43 @@ class TestCommands(Base):
             with self.subTest(command):
                 self.assertEqual(self.refused("Bash", command), [])
 
+    def test_every_way_to_make_a_branch(self):
+        for command in ("git worktree add ../wt -b feat/x origin/main", "git worktree add -B feat/x ../wt", "git worktree add ../wt", "git worktree add --lock --reason 'on a stick' ../wt",
+                        "git branch feat/x", "git branch -f feat/x origin/main", "git branch --track feat/x origin/main", "git branch -c old new", "git checkout -bfeat/x",
+                        "git checkout -qb feat/x", "git switch --create=feat/x", "git switch --orphan feat/x"):
+            with self.subTest(command):
+                self.assertEqual(self.refused("Bash", command), ["task-workflow"])
+        for command in ("git worktree list", "git worktree add ../wt feat/x", "git worktree add --detach ../wt", "git worktree remove ../wt", "git branch", "git branch -a", "git branch -vv",
+                        "git branch -d feat/x", "git branch -D feat/x", "git branch -m old new", "git branch --list 'feat/*'", "git branch --contains abc123", "git branch --merged main",
+                        "git branch -u origin/main feat/x", "git branch --show-current", "git branch 2>&1 | head", "git switch -", "git checkout -- -b", "git checkout main -- a.txt"):
+            with self.subTest(command):
+                self.assertEqual(self.refused("Bash", command), [])
+
+    def test_behind_another_program(self):
+        for command in ("timeout 60 git commit -m x", "timeout -k 5 --signal=KILL 60 git commit -m x", "timeout -s KILL 60 git commit -m x", "env A=1 B=2 git commit -m x",
+                        "env -u GIT_DIR git commit -m x", "/usr/bin/env git commit -m x", "nohup nice -n 5 git commit -m x", "time -p git commit -m x", "sudo -u bob git commit -m x",
+                        "A=1 timeout 60 git commit -m x", "git.exe commit -m x", "if a; then b; elif git commit -m x; then c; fi", "until git commit -m x; do ls; done",
+                        "gh -R o/r pr create", "gh pr --repo o/r create", "gh --repo=o/r pr new", "glab -R o/r mr create"):
+            with self.subTest(command):
+                self.assertEqual(self.refused("Bash", command), ["task-workflow"])
+        for command in ("timeout 60 git status", "env", "env A=1", "timeout 60", "timeout 60 echo git commit", "command -v git", "gh -R o/r pr list", "gh -R o/r pr view 1",
+                        "gh pr list --search create", "env -C ../other git commit -m x"):  # the last one: in a folder that isn't followed
+            with self.subTest(command):
+                self.assertEqual(self.refused("Bash", command), [])
+        self.assertEqual(self.refused("Bash", "timeout 60 sed -i s/1/2/ a.py"), ["django"])
+
+    def test_blocks_in_powershell(self):
+        for command in ("git add -A; if ($?) {git commit -m x}", "git add -A; if ($?) { git commit -m x }", "if ($?) {git commit}", "if ($a) { git push } else {git commit -m x}",
+                        "if ($a) {ls} elseif ($b) {git switch -c x}", "try { git commit -m x } catch { 'no' }", "try {ls} finally {git commit -m x}", "foreach ($x in 1..3) {git branch b$x}",
+                        "& 'C:\\Program Files\\Git\\cmd\\git.exe' commit -m x", "& {git commit -m x}"):
+            with self.subTest(command):
+                self.assertEqual(self.refused("PowerShell", command), ["task-workflow"])
+        for command in ("if ($?) {git status}", "if ($?) { 'git commit -m x' }", "if ($a) {git push} else {git branch -a}", "if ($?) {git branch}", "git show stash@{0}", "echo ${git} commit",
+                        "$h = @{ text = 'git commit' }"):
+            with self.subTest(command):
+                self.assertEqual(self.refused("PowerShell", command), [])
+        self.assertEqual(self.refused("PowerShell", "if ($a) {ls} else {'x' > a.py}"), ["django"])
+
     def test_the_project_the_command_works_in(self):
         plain = self.make("plain", "")
         for command in (f"cd '{self.project}' && git commit -m x", f"git -C '{self.project}' commit -m x", f"cd / ; cd '{self.project}'; git commit -m x"):
@@ -367,7 +404,9 @@ class TestCommands(Base):
     def test_tags_and_issues(self):
         other = self.make("other", "- Style guides: release-version\n")
         for command, guides in (("git tag -a v1 -m x", ["release-version"]), ("git tag v1", ["release-version"]), ("gh release create v1", ["release-version"]),
-                                ("git tag -l 'v*'", []), ("git tag -d v1", []), ("git tag --sort=-v:refname", []), ("git commit -m x", [])):
+                                ("git tag -a v1 -m 'Drop the -d flag'", ["release-version"]), ("git tag -am '-l' v1", ["release-version"]), ("git tag --message -d v1", ["release-version"]), ("git tag --message= v1", ["release-version"]),
+                                ("git tag -s -u KEY v1 -F notes.txt", ["release-version"]), ("timeout 9 gh -R o/r release create v1", ["release-version"]),
+                                ("git tag -n5 'v*'", []), ("git tag --contains abc123", []), ("git tag -v v1", []), ("git tag -l 'v*'", []), ("git tag -d v1", []), ("git tag --sort=-v:refname", []), ("git commit -m x", [])):
             self.assertEqual(self.refused("Bash", command, cwd=other), guides, command)
 
 
@@ -521,7 +560,7 @@ class TestCommit(Base):
             with self.subTest(command):
                 self.assertEqual(self.after(command, self.grow(), tool="PowerShell"), ["django"])
         for command in ("Get-ChildItem -Recurse -Filter *.py | Remove-Item", "gci -r *.py | % { Set-Content $_ x }", "gci -r *.py | ForEach-Object -Process { Set-Content $_ x }", "dir *.py | ForEach-Object { (Get-Content $_) -replace 'a', 'b' | Set-Content $_ }",
-                        "Get-ChildItem *.py | Where-Object Length | ForEach-Object {ruff format $_}", "dir *.py | % { $_.Delete() }", "Set-Content $dir\\views.py x"):
+                        "Get-ChildItem *.py | Where-Object Length | ForEach-Object {ruff format $_}", "dir *.py | % { $_.Delete() }", "dir *.py | % {if ($_.Length) {Get-Content $_} elseif ($a) {ruff format $_}}", "dir *.py | % {Get-Content $_} | % {ruff format $_}", "Set-Content $dir\\views.py x"):
             with self.subTest(command):  # what changes doesn't show in the command
                 self.assertEqual(self.after(command, tool="PowerShell"), ["django"])
 
@@ -633,6 +672,7 @@ class TestShellWrites(Base):
     def test_a_long_command_takes_no_time(self):
         for command in ('"$(' * 5000, "\"$(x) " * 5000, "cat <<E " * 5000, "'\"" * 5001, "echo '" + "x > y " * 50000 + "' > a.txt", "[[ " * 5000, "(" * 20000,
                         "echo " + "x" * 200000, "x." * 50000, "a/" * 5000 + "b.py", "; ".join(f"cd d{i}; frob f{i}.py" for i in range(300)), "; ".join(f"cd /d{i}; F=f{i}.py" for i in range(1000)),
+                        "env " * 50000 + "ls", "timeout 5 " * 30000 + "ls", "git branch -a " + "x " * 10000, "git tag -" + "a" * 100000 + " v1",
                         "cat <<'E'\n" + "".join(f"shop/f{i}.py\n" for i in range(3000)) + "E"):
             with self.subTest(command[:10]):
                 start = time.monotonic()

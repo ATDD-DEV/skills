@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The hook now also makes Claude load a guide before these commands, which it let through before (#70):
+  - a branch: `git worktree add`, `git branch feat/x`, `git checkout -bfeat/x` and `--orphan`
+  - a tag with a message that has something like `-d` in it
+  - a pull request with the repository first: `gh -R owner/name pr create`
+  - any of them behind `timeout`, `env`, `nice`, `nohup` or `sudo -u name`, after `elif`, as `git.exe`, or in a PowerShell block such as
+    `if ($?) {git commit}`
+
 ## v0.3.1 - 2026-12-31
 
 Run `/atdd-skills:update` in each project that has `task-workflow-style-guide`. The other guides are the same as in v0.3.0.

@@ -81,10 +81,28 @@ LITERAL = {
     "Bash": literal("\\", r"\$'(?:\\.|[^'\\])*'", r"(?<!\S)\[\[\s.*?\s\]\]"),
     "PowerShell": literal("`", r"(?P<block><#.*?#>)", r"@(?P<q>['\"])[ \t]*\n.*?\n(?P=q)@"),
 }
-TOKEN = re.compile(r"\d*(?P<redirect>>>|>\||>&|>|<>|<<<|<<|<&|<|&>>?)|(?P<end>[;&|()\n])|(?P<word>[^\s;&|()<>]+)")
+TOKEN = re.compile(r"\d*(?P<redirect>>>|>\||>&|>|<>|<<<|<<|<&|<|&>>?)|(?P<end>[;&|()\n\ue080])|(?P<word>[^\s;&|()<>\ue080]+)")
 # Plain text is moved to characters that mean nothing to TOKEN, and back afterwards. The first one stands for an empty word.
 HIDE = {i: 0xE000 + i for i in range(1, 128)}
 SHOW = {0xE000: None, **{hidden: i for i, hidden in HIDE.items()}}
+# In PowerShell, { and } are words of their own, also in {git push}. This stands for the }, and ends a part. ${name} is left as it is.
+BRACE = re.compile(r"\$\{[^{}]*\}|(?P<open>\{)|\}")
+BLOCK = "\ue080"
+# What can stand before a command
+KEYWORDS = {"if", "then", "elif", "else", "while", "until", "do", "!", "{", "try", "catch", "finally", "command"}
+# Programs that run the command behind them: (the options that take the next word, how many words come before the command).
+# An option that runs it in another folder is left out on purpose: then the command isn't found, which is better than the wrong project.
+RUNNERS = {
+    "timeout": ({"-k", "-s", "--kill-after", "--signal"}, 1),
+    "env": ({"-u", "--unset"}, 0),
+    "nice": ({"-n", "--adjustment"}, 0),
+    "stdbuf": ({"-i", "-o", "-e", "--input", "--output", "--error"}, 0),
+    "sudo": ({"-u", "-g", "-h", "-p", "-C", "-r", "-t", "-T", "-U", "--user", "--group", "--host", "--prompt"}, 0),
+    "time": ({"-f", "-o", "--format", "--output"}, 0),
+    "nohup": (set(), 0),
+    "exec": ({"-a"}, 0),
+}
+RUNNERS["gtimeout"] = RUNNERS["timeout"]  # its name on macOS
 # What looks like the name of a file, anywhere in a command
 NAME = re.compile(r"(?<![\w./-])(?:~(?=/)|[a-zA-Z]:(?=/))?[\w./-]*(?:\w\.\w+|\.env\b)")
 # Programs, and commands of Git, that change no file they are given. This only matters where a change can't be seen: see watch().
@@ -247,6 +265,28 @@ def guides_for(root):
 # --- what Claude is about to do ---
 
 
+def tool_of(words):
+    """The program, without its folder: git for /usr/bin/git, git.exe and C:\\Git\\cmd\\git.exe"""
+    return words[0].replace("\\", "/").rsplit("/", 1)[-1].lower().removesuffix(".exe") if words else ""
+
+
+def unwrapped(words):
+    """The command itself, without what stands before it: A=1 timeout 60 git commit"""
+    at = 0
+    while at < len(words):
+        if re.match(r"\w+=", words[at]) or words[at].lower() in KEYWORDS:
+            at += 1
+        elif (tool := tool_of(words[at:at + 1])) in RUNNERS:
+            valued, more = RUNNERS[tool]
+            at += 1
+            while at < len(words) and words[at].startswith("-"):
+                at += 2 if words[at] in valued else 1
+            at += more
+        else:
+            break
+    return words[at:]
+
+
 def git_verb(words):
     """The command given to Git, and what follows it."""
     rest = words[1:]
@@ -255,22 +295,66 @@ def git_verb(words):
     return (rest[0], rest[1:]) if rest else ("", [])
 
 
+def split_up(args, short="", long=()):
+    """(options, names). What is given to an option, such as a message, is in neither.
+
+    short has the letters of the options that take a value, and long the names of such options.
+    """
+    options, names, args = set(), [], iter(args)
+    for arg in args:
+        if arg == "--":
+            names += args
+        elif arg.startswith("--"):
+            options.add(arg.split("=")[0])
+            if arg in long:  # without a = the value is the next word
+                next(args, None)
+        elif arg.startswith("-") and arg != "-":  # -am x is -a and -m x
+            for at, letter in enumerate(arg[1:], 2):
+                options.add("-" + letter)
+                if letter in short:
+                    if at == len(arg):
+                        next(args, None)
+                    break
+        else:
+            names.append(arg)
+    return options, names
+
+
+def makes_branch(verb, args):
+    if verb in ("switch", "checkout"):
+        return bool(split_up(args, "cCbB")[0] & {"-c", "-C", "-b", "-B", "--create", "--force-create", "--orphan"})
+    if verb == "worktree" and args[:1] == ["add"]:
+        options, names = split_up(args[1:], "bB", ("--reason",))
+        # With only a folder, Git makes a branch with the name of that folder
+        return bool(options & {"-b", "-B", "--orphan"}) or len(names) == 1 and not options & {"-d", "--detach"}
+    if verb == "branch":  # with any other option it lists, renames, deletes or changes branches
+        options, names = split_up(args)
+        return bool(names) and options <= {"-f", "-q", "-t", "-c", "-C", "--force", "--quiet", "--track", "--no-track", "--copy",
+                                           "--create-reflog", "--recurse-submodules"}
+    return False
+
+
+def makes_tag(args):
+    options, names = split_up(args, "mFu", ("--message", "--file", "--local-user", "--cleanup", "--trailer"))
+    return bool(names) and not options & {"-l", "-d", "-v", "-n", "--list", "--delete", "--verify", "--contains", "--no-contains", "--merged",
+                                          "--no-merged", "--points-at", "--sort"}
+
+
 def kind_of(words):
     """branch, commit, request, tag or issue, for a command that makes one."""
-    tool, rest = os.path.basename(words[0]), words[1:]
+    tool = tool_of(words)
     if tool == "git":
         verb, args = git_verb(words)
         if verb == "commit":
             return "commit"
-        if verb == "switch" and any(re.match(r"-[a-zA-Z]*[cC]|--(force-)?create", a) for a in args):
+        if makes_branch(verb, args):
             return "branch"
-        if verb == "checkout" and any(re.match(r"-[a-zA-Z]*[bB]$", a) for a in args):
-            return "branch"
-        if verb == "tag" and any(not a.startswith("-") for a in args) and not re.search(
-                r"(^| )(-l|--list|-d|--delete|-v|--verify|-n\d*|--contains|--merged|--no-merged|--points-at|--sort)", " ".join(args)):
+        if verb == "tag" and makes_tag(args):
             return "tag"
-    elif tool in ("gh", "glab") and rest[1:2] and rest[1] in ("create", "new"):
-        return {"pr": "request", "mr": "request", "issue": "issue", "release": "tag"}.get(rest[0])
+    elif tool in ("gh", "glab"):
+        names = split_up(words[1:], "R", ("--repo",))[1]
+        if names[1:2] in (["create"], ["new"]):
+            return {"pr": "request", "mr": "request", "issue": "issue", "release": "tag"}.get(names[0])
     return None
 
 
@@ -286,7 +370,7 @@ def path_from(folder, name):
 
 def files_of(words):
     """The files that tee or sed -i writes."""
-    tool, args = os.path.basename(words[0]), words[1:]
+    tool, args = tool_of(words), words[1:]
     if tool == "tee":
         return [a for a in args if not a.startswith("-")]
     if tool != "sed":
@@ -340,6 +424,8 @@ def parts_of(command, cwd, tool):
         return "\ue000" + text.translate(HIDE)
 
     command = LITERAL[tool].sub(hide, HEREDOC.sub(r"\4\n", command))
+    if tool == "PowerShell":
+        command = BRACE.sub(lambda found: found[0] if found[0].startswith("$") else " " if found["open"] else BLOCK, command)
     clear = clear and not re.search(r"['\"]|(?<!<)<<(?!<)", command)  # a quote or a heredoc that doesn't close
     folder, known, outer = Path(cwd), True, []
     words, names, redirect = [], [], ""
@@ -355,8 +441,7 @@ def parts_of(command, cwd, tool):
                 names.append(word)
             redirect = ""
             continue
-        while words and (re.match(r"\w+=", words[0]) or words[0] in ("then", "do", "else", "!", "{", "time", "command", "sudo", "if")):
-            words = words[1:]
+        words = unwrapped(words)
         if tool == "PowerShell":
             if len(words) > 2 and words[0].startswith("$") and words[1] == "=":
                 words = words[2:]
@@ -381,10 +466,6 @@ def parts_of(command, cwd, tool):
         words, names, redirect = [], [], ""
 
 
-def tool_of(words):
-    return os.path.basename(words[0]).lower() if words else ""
-
-
 def reads(words):
     """Whether this command surely changes none of the files it names."""
     tool = tool_of(words)
@@ -395,7 +476,7 @@ def reads(words):
 
 def runs_on_found(words):
     """What find or xargs runs on files that the command doesn't name, or []."""
-    tool = os.path.basename(words[0]) if words else ""
+    tool = tool_of(words)
     if tool == "find":
         at = next((i for i, w in enumerate(words) if w in ("-exec", "-execdir", "-ok", "-okdir", "-delete")), None)
         return [] if at is None else words[at:] if words[at] == "-delete" else words[at + 1:]
@@ -414,10 +495,9 @@ def pipes_on(parts):
         tool, rest = tool_of(words), words
         if tool in EACH:
             rest = [w for w in words[1:] if not w.startswith("-")]  # such as -Process
-        rest = [w for w in (w.strip("{}") for w in rest) if w]
         if found and rest and not reads(rest) and not VALUE.match(rest[0]):
             return found
-        found = found if end in "|()" else None
+        found = found if end in "|()" + BLOCK else None
         if end == "|" and tool in FINDERS:
             found = folder
     return None
@@ -501,7 +581,7 @@ def watch(event, command, parts):
     commits = [i for i, part in enumerate(parts) if part[0] and kind_of(part[0]) == "commit"]
     for i, (words, folder, known, targets, *_) in enumerate(parts):
         kind, given = kind_of(words) if words else None, words
-        verb, args = git_verb(words) if words and os.path.basename(words[0]) == "git" else ("", [])
+        verb, args = git_verb(words) if tool_of(words) == "git" else ("", [])
         if verb and "-C" in words[:-1]:
             folder = path_from(folder, words[words.index("-C") + 1]) or folder
         reading, counts = reads(words), verb in ("add", "stage", "mv", "rm", "commit")
@@ -593,7 +673,7 @@ def wanted(event):
                 need.update(edit_guides(path))
             if not words or not (kind := kind_of(words)):
                 continue
-            if os.path.basename(words[0]) == "git" and "-C" in words[:-1]:
+            if tool_of(words) == "git" and "-C" in words[:-1]:
                 folder = path_from(folder, words[words.index("-C") + 1]) or folder
             if root := project_of(folder):
                 need.update(due_at_commit(event, root) if kind == "commit" else {})
