@@ -17,7 +17,9 @@ def commands(heading):
     return [line.strip() for block in re.findall(r"```bash\n(.*?)```", section, re.S) for line in block.strip().splitlines()]
 
 
-class TestSteps(unittest.TestCase):
+class Base(unittest.TestCase):
+    newest = "HEAD:style-guides"
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -51,13 +53,13 @@ class TestSteps(unittest.TestCase):
         self.git(folder, "add", "-A")
         self.git(folder, "commit", "-qm", "c")
 
-    def run_step(self, command, guide=A, commit="", ok=(0,)):
+    def run_step(self, command, guide=A, commit="", ok=(0,), **more):
         """Fill in the words that SETUP.md says to replace, and run the command without a shell."""
         words = [re.sub(r'"', "", word) for word in command.split(" ")]
-        values = {"CLONE": str(self.clone), "PROJECT": str(self.project), "GUIDE": guide, "COMMIT": commit}
-        if "COPIED" in command:
+        values = {"CLONE": str(self.clone), "PROJECT": str(self.project), "GUIDE": guide, "COMMIT": commit, "NEWEST": self.newest, **more}
+        if "COPIED" in command and "COPIED" not in more:
             values["COPIED"] = self.copied(commit)
-        words = [re.sub("CLONE|PROJECT|GUIDE|COMMIT|COPIED", lambda m: values[m[0]], word) for word in words]
+        words = [re.sub("|".join(values), lambda m: values[m[0]], word) for word in words]
         out = subprocess.run(words, cwd=self.tmp, capture_output=True, text=True, env=self.env)
         self.assertIn(out.returncode, ok, f"{words}: {out.stderr}")
         return out.stdout.strip()
@@ -105,6 +107,8 @@ class TestSteps(unittest.TestCase):
         self.write(self.guides / A / "references/new.md", "New\n")
         self.commit(self.clone)
 
+
+class TestSteps(Base):
     def test_copy_takes_only_what_a_project_needs(self):
         self.write(self.guides / A / ".env", "SECRET=1\n")  # not in Git
         self.copy()
@@ -247,6 +251,164 @@ class TestSteps(unittest.TestCase):
         self.assertEqual(self.run_step(changes), "")
         self.write(self.project / "CLAUDE.md", "# Mine\n")
         self.assertIn("CLAUDE.md", self.run_step(changes))
+
+
+class TestFromSomewhereElse(Base):
+    """A guide from a repository of somebody else, or from a folder."""
+
+    def setUp(self):
+        super().setUp()
+        self.theirs, self.got = self.tmp / "their guides", self.tmp / "their clone"
+        self.theirs.mkdir()
+        self.git(self.theirs, "init", "-q", "-b", "trunk")
+        self.folder("team/skills")
+
+    def folder(self, name):
+        """Where the guides are in the other repository."""
+        for file in ("SKILL.md", "scripts/run.sh", "evals/evals.json", "tests/test_x.py"):
+            self.write(self.theirs / name / A / file, "One\n")
+        self.git(self.theirs, "add", "-A")
+        self.git(self.theirs, "update-index", "--chmod=+x", f"{name}/{A}/scripts/run.sh")
+        self.git(self.theirs, "commit", "-qm", "c")
+
+    def get(self, ref=None):
+        """Clone it, and return the folders of the guides in it."""
+        if self.got.exists():
+            self.got.rename(self.tmp / f"old clone {len(list(self.tmp.iterdir()))}")
+        clone, read_tree, find = commands("Get a repository with guides")
+        self.run_step(clone.replace("--no-checkout", f"--no-checkout --branch {ref}") if ref else clone, **self.place(), ADDRESS=self.theirs.as_uri())
+        self.run_step(read_tree, **self.place())
+        found = self.run_step(find, **self.place()).splitlines()
+        folders = {path.rsplit(f"{A}/SKILL.md", 1)[0].rstrip("/") for path in found}
+        self.newest = f"HEAD:{min(folders)}"
+        return folders
+
+    def place(self, **more):
+        return {"CLONE": str(self.got), **more}
+
+    def copy_it(self, guide=A):
+        _, *checkout = commands("Copy a guide")
+        self.skills.mkdir(parents=True, exist_ok=True)
+        for command in checkout:
+            self.run_step(command, guide, **self.place())
+        commit, folder = self.git(self.got, "rev-parse", "HEAD").strip(), self.newest.split(":")[1] or "."
+        self.write(self.skills / guide / ".copied-from", f"Copied.\ncommit: {commit}\nsource: {self.theirs.as_uri()}\nfolder: {folder}\n")
+
+    def state_of_it(self, guide=A):
+        text = (self.skills / guide / ".copied-from").read_text()
+        commit, folder = (re.search(rf"^{key}: (.+)$", text, re.M)[1] for key in ("commit", "folder"))
+        here = self.place(COPIED=f"{commit}:{'' if folder == '.' else folder}")
+        read_tree, edited, added, outdated = commands("See what the project has")[1:5]
+        self.run_step(read_tree, guide, **here)
+        if self.run_step(edited, guide, **here) or self.run_step(added, guide, **here) != f"{guide}/.copied-from":
+            return "edited"
+        return "outdated" if self.run_step(outdated, guide, **here) else "installed"
+
+    def test_from_a_repository(self):
+        self.assertEqual(self.get(), {"team/skills"})
+        self.copy_it()
+        self.assertEqual(self.files(), [f"{A}/.copied-from", f"{A}/SKILL.md", f"{A}/scripts/run.sh"])
+        self.assertEqual(self.state_of_it(), "installed")
+        self.write(self.theirs / f"team/skills/{A}/SKILL.md", "Two\n")
+        self.commit(self.theirs)
+        self.get()
+        self.assertEqual(self.state_of_it(), "outdated")
+        self.copy_it()
+        self.assertEqual((self.state_of_it(), (self.skills / A / "SKILL.md").read_text()), ("installed", "Two\n"))
+        self.write(self.skills / A / "SKILL.md", "Ours\n")
+        self.assertEqual(self.state_of_it(), "edited")
+
+    def test_the_guides_moved_to_another_folder(self):
+        self.get()
+        self.copy_it()
+        self.git(self.theirs, "mv", f"team/skills/{A}", A)
+        self.commit(self.theirs)
+        self.assertEqual((self.get(), self.newest), ({""}, "HEAD:"))  # now in the top folder
+        self.assertEqual(self.state_of_it(), "installed")
+        self.copy_it()
+        self.assertEqual(self.state_of_it(), "installed")
+
+    def test_a_tag_stays_the_same_version(self):
+        self.git(self.theirs, "tag", "v1")
+        self.write(self.theirs / f"team/skills/{A}/SKILL.md", "Two\n")
+        self.commit(self.theirs)
+        self.get(ref="v1")
+        self.copy_it()
+        self.assertEqual((self.state_of_it(), (self.skills / A / "SKILL.md").read_text()), ("installed", "One\n"))
+
+    def test_the_clone_writes_no_file_of_the_other_repository(self):
+        self.get()
+        self.assertEqual([p.name for p in self.got.iterdir()], [".git"])
+
+    def test_the_check_shows_every_file_and_every_link(self):
+        target = self.write(self.tmp / "target", "../../../secret")
+        blob = self.git(self.theirs, "hash-object", "-w", str(target)).strip()
+        self.git(self.theirs, "update-index", "--add", "--cacheinfo", f"120000,{blob},team/skills/{A}/link.md")
+        self.git(self.theirs, "commit", "-qm", "link")
+        self.get()
+        listed, show, diff = commands("Check a guide from somewhere else")
+        lines = self.run_step(listed, **self.place()).splitlines()
+        self.assertEqual([line.split("\t")[1] for line in lines if line.startswith("120000")], [f"{A}/link.md"])
+        self.assertIn(f"{A}/scripts/run.sh", "".join(lines))
+        skill = next(line for line in lines if line.endswith("SKILL.md")).split()[2]
+        self.assertEqual(self.run_step(show, **self.place(BLOB=skill)), "One")
+        old = self.git(self.got, "rev-parse", "HEAD~1").strip()
+        self.assertIn("link.md", self.run_step(diff, **self.place(COPIED=f"{old}:team/skills")))
+
+    def from_folder(self, parent):
+        """Make a clone from the folder, copy the guide, and return its fingerprint."""
+        if self.got.exists():
+            self.got.rename(self.tmp / f"old clone {len(list(self.tmp.iterdir()))}")
+        init, add, write_tree = commands("Get a folder with guides")
+        for command in (init, add):
+            self.run_step(command, **self.place(PARENT=str(parent)))
+        self.newest = self.run_step(write_tree, **self.place())
+        _, *checkout = commands("Copy a guide")
+        self.skills.mkdir(parents=True, exist_ok=True)
+        for command in checkout:
+            self.run_step(command, **self.place())
+        self.write(self.skills / A / ".copied-from", "Copied.\nsource: folder\n")
+        return self.fingerprint()
+
+    def fingerprint(self):
+        return [self.run_step(command) for command in commands("The fingerprint of a copy")][-1]
+
+    def test_from_a_folder(self):
+        for parent in (self.tmp / "no repository", self.theirs / "team/skills"):
+            with self.subTest(parent.name):
+                for name in ("SKILL.md", "scripts/run.sh", "evals/evals.json", "secret.txt"):
+                    self.write(parent / A / name, "One\n")
+                self.write(parent / ".gitignore", "secret.txt\n")
+                before = self.from_folder(parent)
+                self.assertEqual(self.files(), [f"{A}/.copied-from", f"{A}/SKILL.md", f"{A}/scripts/run.sh"])
+                self.assertEqual(self.fingerprint(), before)
+                for name, text in (("SKILL.md", "Ours\n"), ("new.md", "Ours\n")):
+                    path = self.skills / A / name
+                    old = path.read_bytes() if path.exists() else None
+                    self.write(path, text)
+                    self.assertNotEqual(self.fingerprint(), before, name)
+                    path.write_bytes(old) if old else path.unlink()
+                self.assertEqual(self.fingerprint(), before)
+
+    def test_the_fingerprint_is_the_same_on_every_computer(self):
+        self.write(self.tmp / "folder" / A / "SKILL.md", "One\nTwo\n")
+        before = self.from_folder(self.tmp / "folder")
+        self.write(self.skills / A / "SKILL.md", "One\r\nTwo\r\n")
+        self.assertEqual(self.fingerprint(), before)
+        if os.name != "nt":
+            (self.skills / A / "SKILL.md").chmod(0o755)
+            self.assertEqual(self.fingerprint(), before)
+
+    def test_a_folder_that_is_a_repository_itself_shows_up_in_the_check(self):
+        """Git would take it for a submodule, and copy nothing."""
+        guide = self.write(self.tmp / "folder" / A / "SKILL.md", "One\n").parent
+        self.git(guide, "init", "-q")
+        self.commit(guide)
+        init, add, write_tree = commands("Get a folder with guides")
+        for command in (init, add):
+            self.run_step(command, **self.place(PARENT=str(guide.parent)))
+        self.newest = self.run_step(write_tree, **self.place())
+        self.assertTrue(self.run_step(commands("Check a guide from somewhere else")[0], **self.place()).startswith("160000"))
 
 
 if __name__ == "__main__":

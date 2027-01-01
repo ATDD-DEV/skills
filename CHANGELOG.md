@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- `/atdd-skills:add_style` also takes a guide from another Git repository or from a folder, such as
+  `/atdd-skills:add_style https://github.com/acme/guides vue-style-guide`. Claude shows what is in it and asks before it copies it, and
+  again for each update. The name of the guide has to end in `-style-guide`: README, "Use a guide from somewhere else".
+
 ### Fixed
 
 - The hook now also makes Claude load a guide before these commands, which it let through before (#70):
