@@ -4,7 +4,8 @@
 
 - **`main` changes only through a pull request,** however small the change is: the next release is made from it. Make a branch
   from `origin/main`, push that, and open a pull request.
-- Merge a pull request only when the user says so.
+- Merge a pull request only when the user says so. GitHub refuses it until the tests have passed on Linux and Windows. macOS isn't
+  required yet, because GitHub doesn't always have a machine for it: if it failed, look why before you ask to merge.
 - The GitHub ruleset in `.github/rulesets/main.json` refuses everything else. Never switch it off or go around it.
 
 ## Guides
