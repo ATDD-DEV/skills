@@ -110,6 +110,19 @@ class TestStale(Base):
         self.git("rm", "-q", "app/orders.py"); self.commit()
         self.assertIn("missing-source docs/dev/orders.md: `app/orders.py` matches no file", self.check(code=1))
 
+    def test_more_sources_than_fit_on_a_command_line(self):
+        folder = "app/" + "a_long_name_for_a_folder/" * 4
+        for i in range(400):
+            self.write(f"{folder}generated_{i}.py", "x\n")
+        self.write(f"{folder}é [1] طلب.py", "x\n")
+        self.page("docs/all.md", "['app/*']"); self.commit()
+        self.assertIn("0 error(s), 0 warning(s)", self.check())
+        for name in ("generated_399.py", "é [1] طلب.py"):
+            self.write(folder + name, "y\n"); self.commit()
+            self.assertIn(f"stale          docs/all.md: not checked since a change to {folder}{name}\n", self.check())
+            self.page("docs/all.md", "['app/*']", body=f"Seen {name}."); self.commit()
+            self.assertNotIn("docs/all.md", self.check())
+
     def test_accents_and_arabic_in_file_names(self):
         self.write("app/reçu الطلب.py", "a = 1\n")
         self.page("docs/guide/reçu.md", "[app/reçu الطلب.py]"); self.commit()

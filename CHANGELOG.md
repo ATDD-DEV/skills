@@ -12,6 +12,8 @@
     `if ($?) {git commit}`
 - `project-docs-style-guide`: `check_docs.py` no longer reports example links in a code block that is in a list or a quote. It also
   reads a block with four or more backticks to its end (#74).
+- `project-docs-style-guide`: on Windows, `check_docs.py` no longer stops with an error when the sources of a page match hundreds of
+  files (#73).
 
 ## v0.3.1 - 2026-12-31
 
