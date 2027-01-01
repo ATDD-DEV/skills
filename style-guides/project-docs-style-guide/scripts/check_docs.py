@@ -60,7 +60,8 @@ LINK = re.compile(r"\]\(\s*(?:<([^>\n]+)>|([^\s()]*(?:\([^\s()]*\)[^\s()]*)*))[^
 MENU_LINK = re.compile(r"\blink:\s*(['\"`])(/[^'\"`]*)\1")
 CODE_SPAN = re.compile(r"(?<!`)`([^`\n]+)`(?!`)")
 PATHLIKE = re.compile(r"^[\w.@-]+(/[\w.@*-]+)+/?$")
-FENCE = re.compile(r"^(```|~~~).*?^\1", re.S | re.M)
+# The line that opens a code block, also in a list or a quote
+FENCE = re.compile(r"((?:[ \t>]|(?:[-*+]|\d{1,9}[.)])[ \t])*)(`{3,}(?=[^`]*$)|~{3,})")
 SOURCES_COMMENT = re.compile(r"<!--\s*sources:(.*?)-->", re.S)
 SKIPPED_DIRS = {"node_modules", ".git", "build", ".docusaurus", "__pycache__", ".dart_tool", "venv", ".venv"}
 
@@ -86,6 +87,28 @@ class Report:
 
 def split_list(text: str) -> list[str]:
     return [s.strip().strip("'\"") for s in re.split(r"[,\n]", text.strip().strip("[]")) if s.strip().strip("'\"")]
+
+
+def without_code(text: str) -> str:
+    """The text without its code blocks. One that is never closed stays, so that nothing after it goes unchecked."""
+    kept: list[str] = []
+    block: list[str] = []
+    marks, indent = "", 0
+    for line in text.split("\n"):
+        if block:
+            block.append(line)
+            end = line.expandtabs(4).strip(" >")
+            before = line.expandtabs(4).partition(end)[0] if end else ""
+            # Deeper than this, in another quote or with fewer marks, it is a line of the example
+            if (len(end) >= len(marks) and not end.strip(marks[0])
+                    and len(before) <= indent + 3 and before.count(">") == block[0].split(marks)[0].count(">")):
+                block = []
+                kept.append("")
+        elif fence := FENCE.match(line):
+            block, marks, indent = [line], fence[2], len(fence[1].expandtabs(4))
+        else:
+            kept.append(line)
+    return "\n".join(kept + block)
 
 
 def parse_page(path: Path) -> Page:
@@ -114,7 +137,7 @@ def parse_page(path: Path) -> Page:
                         sources.append(im.group(1).strip().strip("'\""))
                 break
     if sources is None:
-        m = SOURCES_COMMENT.search(CODE_SPAN.sub("", FENCE.sub("", body)))
+        m = SOURCES_COMMENT.search(CODE_SPAN.sub("", without_code(body)))
         if m:
             sources = split_list(m.group(1))
     return Page(sources, body, reviewed)
@@ -189,7 +212,7 @@ def expand(repo: Repo, pattern: str, files: list[str]) -> list[str]:
 def check_paths(page: Page, repo: Repo, rel: str, report: Report) -> None:
     top_dirs = {f.split("/")[0] for f in repo.files if "/" in f and not f.startswith(".")}
     suffixes = {Path(f).suffix for f in repo.files}
-    for span in sorted(set(CODE_SPAN.findall(FENCE.sub("", page.body)))):
+    for span in sorted(set(CODE_SPAN.findall(without_code(page.body)))):
         span = span.strip().split(":")[0]  # path:line
         if not PATHLIKE.match(span) or "*" in span:
             continue
@@ -235,7 +258,7 @@ def leads_somewhere(target: str, start: Path, guide: Path | None) -> bool:
 
 
 def check_links(path: Path, repo: Repo, guide: Path | None, rel: str, report: Report) -> None:
-    text = CODE_SPAN.sub("", re.sub(r"<!--.*?-->", "", FENCE.sub("", path.read_text(encoding="utf-8", errors="replace")), flags=re.S))
+    text = CODE_SPAN.sub("", re.sub(r"<!--.*?-->", "", without_code(path.read_text(encoding="utf-8", errors="replace")), flags=re.S))
     for found in LINK.finditer(text):
         link = next((g for g in found.groups() if g), "")
         target = unquote(re.split(r"[#?]", link)[0])

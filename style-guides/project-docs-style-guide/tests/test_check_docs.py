@@ -166,6 +166,10 @@ class TestPages(Base):
         self.write("docs/a.md", "# A\n\n```markdown\n<!-- sources: app/orders.py -->\n```\nOr `<!-- sources: x -->`.\n"); self.commit()
         self.assertIn("no-sources", self.check())
 
+    def test_examples_in_a_list(self):
+        self.write("docs/a.md", "# A\n\n- Write:\n\n  ```markdown\n  <!-- sources: app/gone.py -->\n  `app/gone.py`\n  ```\n\n<!-- sources: app/orders.py -->\n"); self.commit()
+        self.assertIn("0 error(s), 0 warning(s)", self.check())
+
     def test_broken_paths(self):
         self.page("docs/a.md", "[]", "`app/ordres.py`, `app/orders.py:3`, `public_html/x/`, `docs/build/`, `app/*.py`, `app/1.0.0`, `app/orders.refund`\n\n```\n`app/no.py`\n```")
         self.commit()
@@ -199,6 +203,21 @@ class TestLinks(Base):
 
     def test_code_and_comments_are_not_links(self):
         self.assertEqual(self.links("`[a](gone.md)`\n<!-- [b](gone.md) -->\n```md\n[c](gone.md)\n```\n"), [])
+
+    def test_code_blocks_in_lists_and_quotes(self):
+        for text in ("1. Step\n\n   ```md\n   [c](gone.md)\n   ```\n", "- a\n  - b\n\n        ~~~\n        [c](gone.md)\n        ~~~\n", "- a\n\n\t```\n\t[c](gone.md)\n\t```\n",
+                     "- ```md\n  [c](gone.md)\n  ```\n", "10. ```md\n    [c](gone.md)\n    ```\n", "> ```md\n> [c](gone.md)\n> ```\n", "1. a\n\n   ```md\n[c](gone.md)\n   ```\n",
+                     # a block in a block
+                     "````md\n```md\n[c](gone.md)\n```\n[c](gone.md)\n````\n", "```md\n1. a\n\n    ```md\n    [c](gone.md)\n    ```\n\n[c](gone.md)\n```\n",
+                     "```md\n~~~\n[c](gone.md)\n```\n", "```md\n> ```\n> [c](gone.md)\n> ```\n[c](gone.md)\n```\n"):
+            with self.subTest(text):
+                self.assertEqual(self.links(text), [])
+
+    def test_links_around_code_blocks_are_still_checked(self):
+        for text in ("1. Step\n\n   ```md\n   x\n   ```\n\n   [c](gone.md)\n", "   ```md\n   x\n   ```\n[c](gone.md)\n", "- ```x``` [c](gone.md)\n", "1. a\n\n   ```md\n   never closed\n\n[c](gone.md)\n",
+                     "````md\n```\n````\n[c](gone.md)\n", "```md\nx\n`````\n[c](gone.md)\n", "- a\n  - [c](gone.md)\n"):
+            with self.subTest(text):
+                self.assertEqual(len(self.links(text)), 1)
 
     def test_a_full_check_reports_them_too(self):
         self.page("docs/index.md", "[]", "[a](gone.md)"); self.commit()
