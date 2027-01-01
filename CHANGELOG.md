@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- The hook holds Claude up less, most of all on Windows. It runs before every edit and every command, and on the computer where we measured
+  it that now takes 0.15 seconds instead of 0.4.
+
 ### Fixed
 
 - The hook now also makes Claude load a guide before these commands, which it let through before (#70):

@@ -17,7 +17,9 @@ A guide says what it covers at the top of its SKILL.md, also one that a project 
       covers-files: "*.py, templates/*.html"
       covers-commands: commit, request
 
-It reads the event on stdin. The project's .claude/settings.json runs it, with what is in settings.json next to this file.
+It reads the event on stdin. The project's .claude/settings.json runs it, with what is in settings.json next to this file. That command
+starts Python only once, because on Windows a start can take longer than all the rest: the same start checks the version and runs this
+file. It takes the next Python after any exit code but 0 and 70.
 
 In a project (.claude/hooks/) this file is a copy from ATDD-DEV/skills. Don't edit it there: change it in that repository,
 then run /atdd-skills:update.
@@ -761,6 +763,11 @@ def answer(event):
 
 
 if __name__ == "__main__":
-    reply = answer(json.load(sys.stdin.buffer))  # bytes: Python on Windows would not read the text as UTF-8
+    try:
+        reply = answer(json.load(sys.stdin.buffer))  # bytes: Python on Windows would not read the text as UTF-8
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        sys.exit(70)  # Claude Code shows the error and goes on. With 1, it would look like a Python that doesn't work.
     if reply:
         print(json.dumps(reply))
