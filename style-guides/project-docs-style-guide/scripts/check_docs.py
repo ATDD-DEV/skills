@@ -157,15 +157,16 @@ class Repo:
                       if not set(f.split("/")) & SKIPPED_DIRS and (self.root / f).exists()]
         self.dirty = self.read_dirty()
 
-    def git(self, *args: str) -> str:
-        out = subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    def git(self, *args: str, given: str | None = None) -> str:
+        """What git prints. `given` goes to its standard input."""
+        out = subprocess.run(["git", "-C", str(self.root), *args], input=given, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if out.returncode != 0:
             stop(f"git {' '.join(args)[:200]} failed: {out.stderr.strip()}")
         return out.stdout
 
-    def names(self, *args: str) -> list[str]:
+    def names(self, *args: str, given: str | None = None) -> list[str]:
         """Run a git command that prints paths; -z keeps accents and Arabic in file names intact."""
-        out = self.git(args[0], "-z", *args[1:])
+        out = self.git(args[0], "-z", *args[1:], given=given)
         return list(dict.fromkeys(n.lstrip("\n") for n in out.split("\0") if n.strip()))
 
     def read_dirty(self) -> set[str]:
@@ -195,8 +196,9 @@ class Repo:
         found = {s for s in sources if s in self.dirty}
         if self.head:
             edits = self.git("log", "--format=%H", "--", f":(literal){page}").split()
-            literal = [f":(literal){s}" for s in sources]
-            found |= set(self.names("log", "--format=", "--name-only", "--no-renames", "HEAD", "--not", *edits, "--", *literal))
+            # Not as arguments: Windows allows about 32,000 characters, and a page can have more sources or edits than that
+            lines = ["HEAD", *(f"^{edit}" for edit in edits), "--", *(f":(literal){s}" for s in sources)]
+            found |= set(self.names("log", "--format=", "--name-only", "--no-renames", "--stdin", given="\n".join(lines) + "\n"))
         return sorted(found & set(sources))
 
 
