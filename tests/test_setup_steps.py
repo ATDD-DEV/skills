@@ -267,6 +267,7 @@ class TestFromSomewhereElse(Base):
         """Where the guides are in the other repository."""
         for file in ("SKILL.md", "scripts/run.sh", "evals/evals.json", "tests/test_x.py"):
             self.write(self.theirs / name / A / file, "One\n")
+        (self.theirs / name / A / "scripts/run.sh").chmod(0o755)  # Git on Windows doesn't see this, so it is told below
         self.git(self.theirs, "add", "-A")
         self.git(self.theirs, "update-index", "--chmod=+x", f"{name}/{A}/scripts/run.sh")
         self.git(self.theirs, "commit", "-qm", "c")
