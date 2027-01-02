@@ -589,6 +589,99 @@ class TestCommit(Base):
         self.assertEqual(self.refused("Bash", "git commit -m x"), [])
 
 
+class TestAfterAScript(Base):
+    """A script doesn't show that it writes a file, so it goes ahead. The guide is asked for right after it, not only at the commit."""
+    SCRIPT = "python3 - <<'E'\nopen('shop/views.py', 'a').write('x')\nE"
+
+    def setUp(self):
+        super().setUp()
+        self.view = self.write(self.project / "shop/views.py", "x = 1\n")
+        self.load("task-workflow-style-guide")
+
+    def run_script(self, command=SCRIPT, path=None, tool="Bash", **kw):
+        """Claude runs this command, and it changes the file."""
+        self.assertEqual(self.refused(tool, command, **kw), [], "the command itself")
+        path = path or self.view
+        self.write(path, (path.read_text(encoding="utf-8") if path.exists() else "") + "y = 2\n")
+
+    def test_the_next_change_is_refused_until_the_guide_is_loaded(self):
+        for number, (tool, value) in enumerate((("Bash", "python3 -m pytest"), ("Bash", "git push"), ("PowerShell", "python -m pytest"), ("Edit", self.project / "notes.txt"),
+                                                ("Bash", self.SCRIPT), ("Bash", "cat notes.txt > b.txt"), ("Bash", "cat a 2>/dev/null > b.txt"))):
+            with self.subTest(value):
+                one = {"session": f"n{number}"}
+                self.load("task-workflow-style-guide", **one)
+                self.run_script(**one)
+                self.assertEqual(self.refused(tool, value, **one), ["django"])
+                self.assertEqual(self.refused(tool, value, **one), ["django"], "asked until it is loaded")
+                self.load("django-style-guide", **one)
+                self.assertEqual(self.refused(tool, value, **one), [])
+
+    def test_every_way_to_name_the_file(self):
+        for number, (tool, command) in enumerate((("Bash", "perl -pi -e s/1/2/ shop/views.py"), ("Bash", "ruff format shop/*.py"), ("Bash", "cd shop && frob views.py"), ("Bash", f"frob '{self.view}'"),
+                                                  ("PowerShell", "Set-Content shop\\views.py x"))):
+            with self.subTest(command):
+                one = {"session": f"w{number}"}
+                self.run_script(command, tool=tool, **one)
+                self.assertEqual(self.refused("Bash", "make", **one), ["django"])
+
+    def test_a_new_file_and_a_deleted_one(self):
+        self.run_script("frob shop/new.py", self.project / "shop/new.py")
+        self.assertEqual(self.refused("Bash", "make"), ["django"])
+        self.assertEqual(self.refused("Bash", "frob shop/views.py", session="two"), [])
+        self.view.unlink()
+        self.assertEqual(self.refused("Bash", "make", session="two"), ["django"])
+
+    def test_looking_goes_ahead_and_forgets_nothing(self):
+        self.run_script()
+        for command in ("cat shop/views.py", "git diff", "git status && ls", "cd shop", "git diff --stat; cat CLAUDE.md AGENTS.md 2>/dev/null", "grep -rn x . 2>&1 | head"):
+            self.assertEqual(self.refused("Bash", command), [], command)
+        for command in ("Get-Content shop\\views.py", "Get-ChildItem shop 2>$null"):
+            self.assertEqual(self.refused("PowerShell", command), [], command)
+        self.assertEqual(self.refused("Bash", "make"), ["django"])
+
+    def test_a_command_that_only_read_the_file(self):
+        for command in ("python3 -m pytest shop/views.py", "ruff check shop/views.py", self.SCRIPT):
+            self.assertEqual(self.refused("Bash", command), [])
+            self.assertEqual(self.refused("Bash", "make"), [], command)
+
+    def test_nothing_is_asked_when_the_guide_is_loaded(self):
+        self.load("django-style-guide")
+        self.run_script()
+        self.assertEqual(self.refused("Bash", "make"), [])
+
+    def test_only_what_the_last_command_did(self):
+        """A later change, such as one by the user, is no reason to stop Claude in something else. The commit still asks."""
+        self.assertEqual(self.refused("Bash", "frob shop/views.py"), [])
+        self.assertEqual(self.refused("Bash", "make"), [])
+        self.write(self.view, "changed in an editor")
+        self.assertEqual(self.refused("Bash", "make"), [])
+        self.assertEqual(self.refused("Bash", "git commit -am x"), ["django"])
+
+    def test_a_change_that_comes_later_is_caught_at_the_commit(self):
+        self.assertEqual(self.refused("Bash", "frob shop/views.py &"), [])
+        self.assertEqual(self.refused("Bash", "make"), [])
+        self.write(self.view, "it was still running")
+        self.assertEqual(self.refused("Bash", "git commit -am x"), ["django"])
+
+    def test_another_agent_is_not_stopped(self):
+        self.run_script(agent_id="a1")
+        self.assertEqual(self.refused("Bash", "make"), [])
+        self.assertEqual(self.refused("Bash", "make", agent_id="a2"), [])
+        self.assertEqual(self.refused("Bash", "make", agent_id="a1"), ["django"])
+
+    def test_a_guide_that_is_not_installed_says_nothing_here(self):
+        other = self.make("other", "- Style guides: flutter\n")
+        self.run_script(f"frob '{other}/a.dart'", other / "a.dart")
+        self.assertEqual(self.hook("PreToolUse", tool_name="Bash", tool_input={"command": "make"}), {})
+
+    def test_a_record_that_is_half_written(self):
+        self.run_script()
+        record, = (self.tmp / "home/.cache/claude-style-guides").glob("*.last")
+        record.write_text(record.read_text(encoding="utf-8")[:-5], encoding="utf-8")
+        self.assertEqual(self.refused("Bash", "make"), [])
+        self.assertEqual(self.refused("Bash", "git commit -am x"), ["django"])
+
+
 class TestShellWrites(Base):
     """A shell command that clearly writes a file is refused like an edit. One that doesn't must go ahead: the commit still checks it."""
 
