@@ -376,7 +376,7 @@ Claude decides by itself when to load a skill, and sometimes doesn't. So `/atdd-
 refused until Claude has loaded the guide, once per session, and again after Claude Code compacts the conversation: the text of
 the guide may be gone then.
 
-- It makes Claude open the guide. It can't make sure that every rule is followed.
+- It makes Claude open the guide. It can't make sure that every rule is followed. `/atdd-skills:review` checks that, when you run it.
 - **Start Claude Code in the project's top folder.** It doesn't read a project's settings from a folder above or below it.
 - **Nobody needs Python for the hook.** With Python 3.9 or later, Claude is stopped until it has loaded the guide. Without it,
   or on Windows without Git Bash, nothing is ever blocked: Claude only gets a reminder at the start of a session.
