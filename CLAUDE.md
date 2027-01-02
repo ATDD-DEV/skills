@@ -23,6 +23,7 @@
   - the headings in `SETUP.md` that the commands name. An installed command reads the `SETUP.md` of the newest release, so a
     renamed heading breaks it.
   - the `commit:` line in `.copied-from`, and the `Style guides` line in a project's `CLAUDE.md`
+  - the heading "Before you finish", `covers-files` and `covers-commands` in a guide: an installed `/atdd-skills:review` looks for them
 - **People get a change with a release, not with a merge.** The commands copy the guides from the newest `v*` tag that has no `-`,
   and the marketplace takes the commands from the tag in its `ref`.
 - **The pull request of a release** sets the version, renames `Unreleased` in the changelog, and sets `ref` in

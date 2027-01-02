@@ -46,6 +46,7 @@ Then open Claude Code in a project's top folder and use its commands:
 | `/atdd-skills:remove_style` | Removes a style guide |
 | `/atdd-skills:list_style` | Shows every style guide, and which ones this project has |
 | `/atdd-skills:update` | Brings the project's style guides up to date |
+| `/atdd-skills:review` | Before you open a pull request: checks your branch against the "Before you finish" list of each guide that covers it |
 | `/atdd-skills:uninstall` | Removes the style guides and their configuration from the project |
 
 You need Git and access to this repository on GitHub, and nothing else for the commands themselves. They work on Linux, macOS and
@@ -54,8 +55,17 @@ Windows.
 The plugin holds only these commands. The guides are copied into the project, so everyone who clones it has the same version,
 without the plugin and without access to this repository.
 
-[SETUP.md](SETUP.md) has the steps behind each command, how the hook makes Claude open the guides, and how to remove an older
-install.
+[SETUP.md](SETUP.md) has the steps behind the commands that change a project, how the hook makes Claude open the guides, and how to
+remove an older install.
+
+### Check a branch before its pull request
+
+Commit your work, then run `/atdd-skills:review`. To compare with another branch than the remote's default one, name it:
+`/atdd-skills:review origin/develop`. An agent that didn't do the work reads the changes and the lists. It names each broken rule with
+its file and line, and says what it couldn't check, such as whether the tests passed. It changes nothing, and it doesn't look for bugs:
+`/code-review` does that.
+
+On branches of up to 400 changed lines it took 20 to 65 seconds, and 0.20 to 0.60 dollars at API prices.
 
 ## Versions
 

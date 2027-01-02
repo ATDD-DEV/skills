@@ -15,6 +15,7 @@ repo wins, except for the type prefix ("Titles" below); say where you deviate. C
 - Weekly check
 - One-time setup
 - What Git does not merge or switch
+- Check every request in CI
 - Worktrees
 - No remote
 
@@ -210,6 +211,14 @@ git stash list
 git rev-parse --git-path hooks                              # the hooks folder
 ```
 
+Instead of `branch_check.sh`, read these and compare them with "Conventions", or with the project's own forms:
+
+```bash
+git branch --show-current                                   # <type>/<ID>-<slug>, or chore/<slug>
+git log --no-merges origin/main..HEAD                       # each title, and Refs: <ID> in each commit
+git diff --stat origin/main...HEAD                          # code changed: does the changelog need an entry?
+```
+
 The tracker is in the project's `CLAUDE.md` or `AGENTS.md`. The hooks are installed if `reference-transaction` in the hooks
 folder has the text `dz-protect-main` in it.
 
@@ -227,6 +236,32 @@ it there.
   the branch's own migrations before leaving it, or use a throwaway database.
 - **Dependencies and generated files:** when a lockfile, container file or generated code differs between branches,
   reinstall or regenerate after switching.
+
+## Check every request in CI
+
+`branch_check.sh` ends with 1 when something has to be fixed, and with 2 when it couldn't check. So the same check can hold for
+everyone, also for people who don't use an agent. Add it only when the user asks. On GitHub, with the guide in `.claude/skills`:
+
+```yaml
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]   # edited: the title can change
+permissions:
+  contents: read
+jobs:
+  branch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0                             # the whole history, to compare with the base
+      - env:                                         # never put these into the command itself: anyone can write a title
+          BASE: origin/${{ github.base_ref }}
+          BRANCH: ${{ github.head_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: bash .claude/skills/task-workflow-style-guide/scripts/branch_check.sh --base "$BASE" --branch "$BRANCH" --title "$TITLE"
+```
 
 ## Worktrees
 
