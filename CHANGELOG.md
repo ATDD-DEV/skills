@@ -4,6 +4,8 @@
 
 ### Added
 
+- `/atdd-skills:review` checks your branch before you open a pull request. An agent that didn't do the work compares the changes with
+  the "Before you finish" list of each guide, and names each broken rule with its file and line (#108).
 - `task-workflow-style-guide`: Claude now runs a script before a pull request that checks the branch's name, the titles and the
   `Refs: <ID>` of each commit. If your project names them differently, write that in its `CLAUDE.md`, or Claude is told to follow the
   guide: see "Where tasks live". The script also works in CI (#107).

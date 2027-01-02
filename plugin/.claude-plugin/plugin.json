@@ -1,7 +1,7 @@
 {
   "name": "atdd-skills",
   "version": "0.4.0-dev",
-  "description": "Commands that install, list, update and remove the ATDD-DEV style guides in a project",
+  "description": "Commands that install, list, update and remove the ATDD-DEV style guides in a project, and check a branch against them",
   "author": { "name": "ATDD-DEV" },
   "license": "MIT"
 }

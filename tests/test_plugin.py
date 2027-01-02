@@ -1,4 +1,4 @@
-"""The plugin's commands only point to SETUP.md, so what they point to must be there."""
+"""The plugin's commands that change a project only point to SETUP.md, so what they point to must be there."""
 import json
 import re
 import shlex
@@ -9,23 +9,42 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 GUIDES = REPO / "style-guides"
+REVIEW = REPO / "plugin/skills/review/SKILL.md"
+# The review reads only what is in the project, so it needs no clone and no step from SETUP.md
+COMMANDS = sorted(path for path in (REPO / "plugin/skills").glob("*/SKILL.md") if path != REVIEW)
 
 
 class TestPlugin(unittest.TestCase):
     def test_every_command_points_to_a_section_of_setup_md(self):
         sections = re.findall(r"^### (.+)$", (REPO / "SETUP.md").read_text(encoding="utf-8"), re.M)
-        commands = sorted((REPO / "plugin/skills").glob("*/SKILL.md"))
-        self.assertTrue(commands)
-        for path in commands:
+        self.assertTrue(COMMANDS)
+        for path in COMMANDS:
             with self.subTest(path.parent.name):
                 text = path.read_text(encoding="utf-8")
                 self.assertIn(re.search(r'follow "(.+?)"', text)[1], sections)
                 self.assertIn("disable-model-invocation: true", text)
 
     def test_every_command_uses_the_newest_release(self):
-        texts = [p.read_text(encoding="utf-8") for p in (REPO / "plugin/skills").glob("*/SKILL.md")]
+        texts = [p.read_text(encoding="utf-8") for p in COMMANDS]
         steps = {re.search(r"(?s)Find the newest release.+?(?=\n\nThen follow )", text)[0] for text in texts}
         self.assertEqual(len(steps), 1, "the commands don't all say the same")
+
+    def test_the_review_is_done_by_an_agent_that_knows_nothing_yet_and_can_not_edit(self):
+        frontmatter = REVIEW.read_text(encoding="utf-8").split("\n---\n")[0].splitlines()
+        for line in ("context: fork", "agent: Explore", "background: false", "disable-model-invocation: true"):
+            self.assertIn(line, frontmatter)
+
+    def test_the_review_looks_for_what_every_guide_has(self):
+        """tests/test_guides.py makes sure that the guides have it."""
+        text, template = REVIEW.read_text(encoding="utf-8"), (REPO / "template/SKILL.md").read_text(encoding="utf-8")
+        for name, there in (("Before you finish", "\n## Before you finish\n"), ("covers-files", "\n  covers-files: "), ("covers-commands", "\n  covers-commands: ")):
+            self.assertIn(name, text)
+            self.assertIn(there, template)
+
+    def test_the_readme_names_every_command(self):
+        readme = (REPO / "README.md").read_text(encoding="utf-8")
+        for path in (*COMMANDS, REVIEW):
+            self.assertIn(f"| `/atdd-skills:{path.parent.name}` |", readme)
 
     def test_the_steps_get_the_tag_and_not_a_branch_with_its_name(self):
         text = (REPO / "plugin/skills/setup/SKILL.md").read_text(encoding="utf-8")
