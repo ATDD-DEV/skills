@@ -151,6 +151,153 @@ class TestTriage(Project):
         self.assertEqual(before, git(self.d, "status", "--porcelain").stdout)
 
 
+class TestBranchCheck(Project):
+    def setUp(self):
+        super().setUp()
+        self.work = self.clone_with_origin()
+
+    def branch(self, name, *commits, files=("README.md",)):
+        """A branch from origin/main with these commits, each of which changes the files."""
+        git(self.work, "switch", "-q", "-C", name, "--no-track", "origin/main")
+        for message in commits:
+            for file in files:
+                path = self.work / file
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open("a", encoding="utf-8") as f:
+                    f.write("x\n")
+            git(self.work, "add", "-A")
+            git(self.work, "commit", "-qm", message)
+
+    def on_main(self, **files):
+        git(self.work, "switch", "-q", "main")
+        for name, text in files.items():
+            (self.work / f"{name}.md").write_text(text, encoding="utf-8")
+        git(self.work, "add", "-A")
+        git(self.work, "commit", "-qm", "chore: prepare")
+        git(self.work, "push", "-q", "origin", "main")
+
+    def check(self, *args, code=0):
+        r = run([BASH, str(SCRIPTS / "branch_check.sh"), *args, str(self.work)], self.d)
+        self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+        return r.stdout + r.stderr
+
+    def found(self, *args, code=0):
+        """What it says, without the last line, which counts."""
+        return self.check(*args, code=code).splitlines()[:-1]
+
+    def test_nothing_to_say(self):
+        for branch, message in (("fix/42-export-timeout", "fix(export): stop timing out\n\nWhy.\n\nRefs: #42\n\nCo-Authored-By: a <a@example.com>"),
+                                ("feat/PROJ-7-login", "feat!: log in\n\nRefs: #41, PROJ-7"), ("chore/typos", "chore: fix typos"),
+                                ("docs/readme", "docs: say how"), ("release/1.5", "chore(release): prepare 1.5.0")):
+            with self.subTest(branch):
+                self.branch(branch, message)
+                self.assertEqual(self.found("--title", message.splitlines()[0]), [])
+
+    def test_the_branch_name(self):
+        for branch in ("my-work", "feature/42-login", "fix/", "Fix/42-x"):
+            if branch != "fix/":  # Git doesn't allow it either, but a CI can pass anything
+                self.branch(branch, "fix: x\n\nRefs: #42")
+            with self.subTest(branch):
+                self.assertIn("name it <type>/<ID>-<slug>", "".join(self.found("--branch", branch, code=1)))
+
+    def test_work_on_main(self):
+        git(self.work, "commit", "-q", "--allow-empty", "-m", "fix: x")
+        self.assertIn("you are on main", "".join(self.found(code=1)))
+
+    def test_no_id_is_a_warning(self):
+        self.branch("fix/export-timeout", "fix: stop timing out")
+        line, = self.found()
+        self.assertIn("has no task ID", line)
+
+    def test_each_commit_without_refs_is_named(self):
+        self.branch("fix/42-x", "fix: a\n\nRefs: #42", "fix: b", "test: c\n\nIt says Refs: #42 in a sentence")
+        short = git(self.work, "log", "-2", "--format=%h").stdout.split()
+        lines = self.found(code=1)
+        self.assertEqual([line.split(":")[0] for line in lines], [f"ERROR commit {h}" for h in short])
+
+    def test_other_links_to_the_task_are_warnings(self):
+        self.branch("fix/42-x", "fix: a\n\nFixes #42", "fix: b\n\nRefs: #421")
+        other, fixes = self.found()
+        self.assertIn("don't name 42", other)
+        self.assertIn('it says "Fixes #42"', fixes)
+
+    def test_titles(self):
+        self.branch("chore/x", "Update things", 'Revert "feat: x"', "fix:no space", "chore: " + "x" * 70)
+        long, no_space, plain = self.found(code=1)
+        self.assertIn("warn  commit", long)
+        self.assertIn('"fix:no space" has no type', no_space)
+        self.assertIn('"Update things" has no type', plain)
+        self.branch("chore/y", "chore: y")
+        self.assertIn('ERROR request: "Add y"', self.found("--title", "Add y", code=1)[0])
+        self.assertEqual(len(self.found("--title", "", code=1)), 1)
+
+    def test_merge_commits_do_not_count(self):
+        self.branch("fix/42-x", "fix: a\n\nRefs: #42")
+        self.on_main(OTHER="x")
+        git(self.work, "switch", "-q", "fix/42-x")
+        git(self.work, "merge", "-q", "--no-ff", "-m", "Merge main", "origin/main")
+        self.assertEqual(self.found(), [])
+
+    def test_the_project_has_its_own_forms(self):
+        self.on_main(CLAUDE="## Workflow\n- Branches: `^PROJ-[0-9]+-[a-z-]+$`  <!-- x -->\n- Titles: `^[A-Z]`\n")
+        self.branch("PROJ-7-log-in", "Log in\n\nRefs: PROJ-7")
+        self.assertEqual(self.found("--title", "Log in"), [])
+        self.branch("fix/42-x", "fix: a\n\nRefs: #42")
+        name, title = self.found(code=1)
+        self.assertIn("the project's form is ^PROJ-[0-9]+-[a-z-]+$", name)
+        self.assertIn("the project's form, ^[A-Z]", title)
+
+    def test_any_means_no_check(self):
+        self.on_main(AGENTS="- Branches: any\n- Titles: `any`\n")
+        self.branch("my_work", "Did things")
+        self.assertEqual(self.found("--title", "Whatever"), [])
+
+    def test_a_sentence_is_not_a_form(self):
+        self.on_main(CLAUDE="- Branches: one for each task\n- Titles: short, and any language is fine\n")
+        self.branch("my_work", "Did things")
+        self.assertEqual(len(self.found(code=1)), 2)
+
+    def test_a_form_that_is_no_regular_expression(self):
+        self.on_main(CLAUDE="- Titles: `(`\n")
+        self.branch("chore/x", "chore: x")
+        self.assertIn("not a regular expression", self.check(code=2))
+
+    def test_code_without_a_changelog_is_a_warning(self):
+        def warned(*files, branch="fix/42-x"):
+            self.branch(branch, "fix: a\n\nRefs: #42", files=files)
+            return any("the changelog did not" in line for line in self.found())
+        self.assertFalse(warned("app.py"), "there is no changelog")
+        (self.work / "changelog-tools").mkdir()
+        self.assertFalse(warned("changelog-tools/a.py"), "a folder is no changelog")
+        self.on_main(CHANGELOG="# Changelog\n")
+        self.assertTrue(warned("app.py"))
+        self.assertTrue(warned("changelog-tools/a.py"))
+        self.assertFalse(warned("app.py", "CHANGELOG.md"))
+        self.assertFalse(warned("docs/a.md", "tests/test_a.py", "app/test_b.py"))
+        self.assertFalse(warned("app.py", branch="chore/42-x"))
+
+    def test_it_could_not_check(self):
+        self.branch("fix/42-x", "fix: a\n\nRefs: #42")
+        self.assertIn("can't find the branch to compare with: origin/nope", self.check("--base", "origin/nope", code=2))
+        git(self.work, "switch", "-q", "--detach")
+        self.assertIn("name it with --branch", self.check(code=2))
+        self.assertEqual(self.found("--branch", "fix/42-x"), [])
+        self.assertEqual(run([BASH, str(SCRIPTS / "branch_check.sh"), str(self.d)], self.d).returncode, 2)
+        for wrong in (["--title"], ["--nope"], ["--base", "--output=x"]):
+            self.assertEqual(run([BASH, str(SCRIPTS / "branch_check.sh"), *wrong], self.work).returncode, 64, wrong)
+
+    def test_runs_and_changes_nothing(self):
+        """Names, titles and CLAUDE.md can come from someone else."""
+        trap = "$(touch${IFS}RAN)`touch${IFS}RAN`"
+        self.on_main(CLAUDE="- Titles: `a[$(touch RAN)]`\n- Branches: `x[$(touch RAN)]|n[$(touch RAN)]`\n")
+        self.branch("fix/42-x", f"{trap} \x1b[2J\n\nRefs: {trap}")
+        before = git(self.work, "status", "--porcelain=v2", "--branch").stdout
+        out = self.check("--branch", f"fix/42-{trap}", "--title", f"{trap}\x1b]0;x\x07", code=1)
+        self.assertNotIn("\x1b", out)
+        self.assertEqual(list(self.d.rglob("RAN")), [])
+        self.assertEqual(git(self.work, "status", "--porcelain=v2", "--branch").stdout, before)
+
+
 class TestHooks(Project):
     def setUp(self):
         super().setUp()
