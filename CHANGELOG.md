@@ -9,6 +9,9 @@
 - `task-workflow-style-guide`: Claude now runs a script before a pull request that checks the branch's name, the titles and the
   `Refs: <ID>` of each commit. If your project names them differently, write that in its `CLAUDE.md`, or Claude is told to follow the
   guide: see "Where tasks live". The script also works in CI (#107).
+- `/atdd-skills:add_style` also takes a guide from another Git repository or from a folder, such as
+  `/atdd-skills:add_style https://github.com/acme/guides vue-style-guide`. Claude shows what is in it and asks before it copies it, and
+  again for each update. The name of the guide has to end in `-style-guide`: README, "Use a guide from somewhere else".
 
 ### Changed
 

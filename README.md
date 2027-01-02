@@ -42,7 +42,7 @@ Then open Claude Code in a project's top folder and use its commands:
 | Command | What it does |
 |---|---|
 | `/atdd-skills:setup` | Prepares the project and asks which style guides you want |
-| `/atdd-skills:add_style` | Adds a style guide later |
+| `/atdd-skills:add_style` | Adds a style guide later, also [one from somewhere else](#use-a-guide-from-somewhere-else) |
 | `/atdd-skills:remove_style` | Removes a style guide |
 | `/atdd-skills:list_style` | Shows every style guide, and which ones this project has |
 | `/atdd-skills:update` | Brings the project's style guides up to date |
@@ -66,6 +66,22 @@ its file and line, and says what it couldn't check, such as whether the tests pa
 `/code-review` does that.
 
 On branches of up to 400 changed lines it took 20 to 65 seconds, and 0.20 to 0.60 dollars at API prices.
+
+## Use a guide from somewhere else
+
+Your team can keep guides in a repository of its own. Give the address of any Git repository that you can clone, private ones too:
+
+```text
+/atdd-skills:add_style https://github.com/acme/guides vue-style-guide
+```
+
+- **What works:** a folder with a `SKILL.md` and a name that ends in `-style-guide`. Leave out the name to choose from a list.
+- **You decide first.** Claude shows what is in the guide, such as scripts and commands that run by themselves, and copies it only
+  after you agree. It asks again for each new version. Use only guides from people you trust: your whole team's Claude follows them.
+- **Listing, updating and removing** work as for the guides here. The guide follows the main branch of its repository. To stay on one
+  version, name a tag: `... vue-style-guide at v1.2.0`.
+- **From a folder on your computer:** `/atdd-skills:add_style ../guides vue-style-guide`. `/atdd-skills:update` can't update such a
+  copy: add it again from the folder.
 
 ## Versions
 

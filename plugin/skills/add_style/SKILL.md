@@ -1,6 +1,6 @@
 ---
-description: Add a style guide to this project
-argument-hint: "[django-style-guide ...]"
+description: Add a style guide to this project, also one from another Git repository or a folder
+argument-hint: "[address or folder] [django-style-guide ...]"
 disable-model-invocation: true
 ---
 Find the newest release of the style guides. It is the first tag that this prints, without the ones that have a `-` in them, such
@@ -23,4 +23,4 @@ released. Say which release you use.
 
 Then follow "Add a guide" in the clone's `SETUP.md`.
 
-Guides the person named, if any: $ARGUMENTS
+Guides the person named, and the address or folder they come from, if any: $ARGUMENTS
