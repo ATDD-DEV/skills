@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- `/atdd-skills:review` checks your branch before you open a pull request. An agent that didn't do the work compares the changes with
+  the "Before you finish" list of each guide, and names each broken rule with its file and line (#108).
+
 ### Fixed
 
 - The hook now also makes Claude load a guide before these commands, which it let through before (#70):
