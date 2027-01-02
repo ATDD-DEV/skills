@@ -42,6 +42,9 @@ its `CLAUDE.md` or `AGENTS.md`:
 - Test: make test               <!-- the command that must pass before a request -->
 ```
 
+`branch_check.sh` checks names and titles against `references/git.md`, "Conventions". A project with other forms writes them in the same
+block, as regular expressions between backticks, or `any` for no check: ``- Branches: `^PROJ-[0-9]+-` `` and `- Titles: any`.
+
 Not declared: `triage.sh` prints the remote's host. Propose the matching adapter, get a yes, and offer to add the
 block. Never create tasks in a tracker the user has not confirmed. If a `TASKS.md` exists, keep using it the way the
 project does until the user chooses to shorten it or move to a tracker: `references/moving-from-tasks-md.md`.
@@ -69,7 +72,7 @@ project does until the user chooses to shorten it or move to a tracker: `referen
 
 Run `bash <skill-dir>/scripts/triage.sh .` (read-only) and report it in 3-5 lines: branch, tree, `main` against
 `origin/main`, live branches, tracker, hooks. `<skill-dir>` is the directory holding this file. If `bash` is missing or fails to
-start, `references/git.md`, "Without Bash", has the same for both scripts.
+start, `references/git.md`, "Without Bash", has the same for the scripts.
 
 - **About to edit on `main` or on another task's branch:** create the task branch first. Uncommitted edits come along
   with `git switch -c`.
@@ -116,7 +119,9 @@ Before you say that a task is ready for its request, check. Fix what fails, then
 1. `git status -sb` shows the task's own branch, and nothing uncommitted that belongs to the task.
 2. `git diff origin/main...HEAD` holds one concern and no secret.
 3. The project's tests passed after the last rebase.
-4. Every commit has `Refs: <ID>`, and the text of the request closes that ID. Not on the fast path.
+4. `bash <skill-dir>/scripts/branch_check.sh --title "<the request's title>" .` prints no `ERROR`. It checks the branch's name, the titles
+   and the `Refs: <ID>` of each commit. Look at each `warn`: fix it, or say why it is fine.
+5. The text of the request closes the ID. Not on the fast path.
 
 Say what you ran and what you didn't.
 
