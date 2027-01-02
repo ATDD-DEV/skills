@@ -1,39 +1,37 @@
 # Changelog
 
-## Unreleased
+## v0.4.0 - 2027-01-02
+
+To get the new commands, update the plugin: README, "Versions". Then run `/atdd-skills:update` in each project, for the new hook,
+`task-workflow-style-guide` and `project-docs-style-guide`. The other guides are the same as in v0.3.1.
 
 ### Added
 
 - `/atdd-skills:review` checks your branch before you open a pull request. An agent that didn't do the work compares the changes with
   the "Before you finish" list of each guide, and names each broken rule with its file and line (#108).
-- `task-workflow-style-guide`: Claude now runs a script before a pull request that checks the branch's name, the titles and the
-  `Refs: <ID>` of each commit. If your project names them differently, write that in its `CLAUDE.md`, or Claude is told to follow the
-  guide: see "Where tasks live". The script also works in CI (#107).
-- `/atdd-skills:add_style` also takes a guide from another Git repository or from a folder, such as
-  `/atdd-skills:add_style https://github.com/acme/guides vue-style-guide`. Claude shows what is in it and asks before it copies it, and
-  again for each update. The name of the guide has to end in `-style-guide`: README, "Use a guide from somewhere else".
+- `/atdd-skills:add_style` also takes a guide from another Git repository or a folder. Claude shows what is in it and asks before it
+  copies it, and again for each update: README, "Use a guide from somewhere else" (#106).
+- `task-workflow-style-guide`: before a pull request, Claude runs a script that checks the branch's name, the titles and the
+  `Refs: <ID>` of each commit. If your project has other forms, write them in its `CLAUDE.md`: see "Where tasks live" in the guide.
+  The script also works in CI (#107).
 
 ### Changed
 
-- The hook holds Claude up less, most of all on Windows. It runs before every edit and every command, and on the computer where we measured
-  it that now takes 0.15 seconds instead of 0.4.
-- When Claude changes a file with a script, the hook now asks for the guide right after it, before the next edit or command. Before, it
-  asked only at the commit, when the code was already written and tested (#110).
+- When Claude changes a file with a script, the hook asks for the guide right after it. Before, it asked only at the commit, when the
+  code was already written and tested (#110).
+- The hook holds Claude up less, most of all on Windows: 0.15 seconds before each edit or command instead of 0.4, on the computer
+  where we measured it (#105).
 
 ### Fixed
 
-- The hook now also makes Claude load a guide before these commands, which it let through before (#70):
-  - a branch: `git worktree add`, `git branch feat/x`, `git checkout -bfeat/x` and `--orphan`
-  - a tag with a message that has something like `-d` in it
-  - a pull request with the repository first: `gh -R owner/name pr create`
-  - any of them behind `timeout`, `env`, `nice`, `nohup` or `sudo -u name`, after `elif`, as `git.exe`, or in a PowerShell block such as
-    `if ($?) {git commit}`
+- The hook also makes Claude load a guide before other ways to make a branch, commit, tag or pull request, which it let through before.
+  Examples are `git worktree add`, `timeout 60 git commit` and, in PowerShell, `if ($?) {git commit}` (#70).
 - `project-docs-style-guide`: `check_docs.py` no longer reports example links in a code block that is in a list or a quote. It also
   reads a block with four or more backticks to its end (#74).
 - `project-docs-style-guide`: on Windows, `check_docs.py` no longer stops with an error when the sources of a page match hundreds of
   files (#73).
 - `project-docs-style-guide`: `check_docs.py --since` now works for docs that are a VitePress guide. It stopped with an error, or,
-  when the guide has translations, could leave out the changed code that no page lists.
+  when the guide has translations, could leave out the changed code that no page lists (#103).
 
 ## v0.3.1 - 2026-12-31
 
