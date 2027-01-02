@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "s=\"$CLAUDE_PROJECT_DIR/.claude/hooks/require_guides.py\"; [ ! -f \"$s\" ] || for p in python3 python py; do \"$p\" -I -c \"import sys; sys.exit(sys.version_info < (3, 9))\" >/dev/null 2>&1 && exec \"$p\" -I \"$s\"; done; exit 0",
+            "command": "s=\"$CLAUDE_PROJECT_DIR/.claude/hooks/require_guides.py\"; [ -f \"$s\" ] || exit 0; set -- python3 python py; [ \"$OS\" != Windows_NT ] || set -- python python3 py; for p; do command -v \"$p\" >/dev/null 2>&1 || continue; o=$(\"$p\" -I -c \"import sys; sys.version_info < (3, 9) and sys.exit(9); exec(compile(open(sys.argv[1], encoding='utf-8').read(), sys.argv[1], 'exec'))\" \"$s\"); c=$?; case $c in 0|70) [ -z \"$o\" ] || printf '%s\\n' \"$o\"; exit $c;; esac; done; exit 0",
             "timeout": 15,
             "onFailure": "continue"
           }
@@ -19,7 +19,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "s=\"$CLAUDE_PROJECT_DIR/.claude/hooks/require_guides.py\"; [ ! -f \"$s\" ] || for p in python3 python py; do \"$p\" -I -c \"import sys; sys.exit(sys.version_info < (3, 9))\" >/dev/null 2>&1 && exec \"$p\" -I \"$s\"; done; exit 0",
+            "command": "s=\"$CLAUDE_PROJECT_DIR/.claude/hooks/require_guides.py\"; [ -f \"$s\" ] || exit 0; set -- python3 python py; [ \"$OS\" != Windows_NT ] || set -- python python3 py; for p; do command -v \"$p\" >/dev/null 2>&1 || continue; o=$(\"$p\" -I -c \"import sys; sys.version_info < (3, 9) and sys.exit(9); exec(compile(open(sys.argv[1], encoding='utf-8').read(), sys.argv[1], 'exec'))\" \"$s\"); c=$?; case $c in 0|70) [ -z \"$o\" ] || printf '%s\\n' \"$o\"; exit $c;; esac; done; exit 0",
             "timeout": 15,
             "onFailure": "continue"
           }
@@ -31,7 +31,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "s=\"$CLAUDE_PROJECT_DIR/.claude/hooks/require_guides.py\"; [ ! -f \"$s\" ] || for p in python3 python py; do \"$p\" -I -c \"import sys; sys.exit(sys.version_info < (3, 9))\" >/dev/null 2>&1 && exec \"$p\" -I \"$s\"; done; exit 0",
+            "command": "s=\"$CLAUDE_PROJECT_DIR/.claude/hooks/require_guides.py\"; [ -f \"$s\" ] || exit 0; set -- python3 python py; [ \"$OS\" != Windows_NT ] || set -- python python3 py; for p; do command -v \"$p\" >/dev/null 2>&1 || continue; o=$(\"$p\" -I -c \"import sys; sys.version_info < (3, 9) and sys.exit(9); exec(compile(open(sys.argv[1], encoding='utf-8').read(), sys.argv[1], 'exec'))\" \"$s\"); c=$?; case $c in 0|70) [ -z \"$o\" ] || printf '%s\\n' \"$o\"; exit $c;; esac; done; exit 0",
             "timeout": 15,
             "onFailure": "continue"
           }
@@ -50,7 +50,7 @@
           },
           {
             "type": "command",
-            "command": "s=\"$CLAUDE_PROJECT_DIR/.claude/hooks/require_guides.py\"; [ ! -f \"$s\" ] || for p in python3 python py; do \"$p\" -I -c \"import sys; sys.exit(sys.version_info < (3, 9))\" >/dev/null 2>&1 && exec \"$p\" -I \"$s\"; done; exit 0",
+            "command": "s=\"$CLAUDE_PROJECT_DIR/.claude/hooks/require_guides.py\"; [ -f \"$s\" ] || exit 0; set -- python3 python py; [ \"$OS\" != Windows_NT ] || set -- python python3 py; for p; do command -v \"$p\" >/dev/null 2>&1 || continue; o=$(\"$p\" -I -c \"import sys; sys.version_info < (3, 9) and sys.exit(9); exec(compile(open(sys.argv[1], encoding='utf-8').read(), sys.argv[1], 'exec'))\" \"$s\"); c=$?; case $c in 0|70) [ -z \"$o\" ] || printf '%s\\n' \"$o\"; exit $c;; esac; done; exit 0",
             "timeout": 15,
             "onFailure": "continue"
           }

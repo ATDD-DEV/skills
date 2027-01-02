@@ -713,14 +713,18 @@ class TestInProject(Base):
         return str(folder)
 
     def fire(self, event="PreToolUse", path=None, cwd=None, **fields):
+        """What the hook answers, when all goes well."""
+        out = self.run_settings(event, path, cwd, **fields)
+        self.assertEqual((out.returncode, out.stderr), (0, ""))
+        return json.loads(out.stdout) if out.stdout else {}
+
+    def run_settings(self, event="PreToolUse", path=None, cwd=None, system=None, **fields):
         """Run the clone's own settings, as Claude Code does."""
         hooks = json.loads((self.clone / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"][event][0]["hooks"]
         command = hooks[-1]["command"]  # at the start of a session, the first one is the reminder
         data = {"hook_event_name": event, "session_id": "s", "cwd": str(cwd or self.clone), "tool_name": "Bash", "tool_input": {"command": "git commit -m x"}, **fields}
-        env = {**self.env, "CLAUDE_PROJECT_DIR": str(self.clone), **({"PATH": path} if path else {})}
-        out = subprocess.run([SHELL, "-c", command], input=json.dumps(data), capture_output=True, encoding="utf-8", env=env, cwd=cwd or self.clone)
-        self.assertEqual((out.returncode, out.stderr), (0, ""))
-        return json.loads(out.stdout) if out.stdout else {}
+        env = {**self.env, "CLAUDE_PROJECT_DIR": str(self.clone), **({"PATH": path} if path else {}), **({"OS": system} if system else {})}
+        return subprocess.run([SHELL, "-c", command], input=json.dumps(data), capture_output=True, encoding="utf-8", env=env, cwd=cwd or self.clone)
 
     def test_works_from_the_clone_alone(self):
         reply = self.fire()["hookSpecificOutput"]
@@ -742,9 +746,39 @@ class TestInProject(Base):
 
     def test_a_python_that_does_not_work_is_passed_over(self):
         path = self.path_with("python")
-        for body in ("echo Python was not found; exit 9", "exit 1"):  # the Microsoft Store's stand-in; an old version
+        for body in ("echo Python was not found; exit 9", "exit 1"):  # the Microsoft Store's stand-in; any other failure
             self.write(Path(path) / "python3", f"#!/bin/sh\n{body}\n").chmod(0o755)
-            self.assertIn("deny", json.dumps(self.fire(path=path)))
+            for system in ("Linux", "Windows_NT"):
+                self.assertIn('"deny"', self.run_settings(path=path, system=system).stdout)
+
+    def test_an_old_python_is_passed_over(self):
+        path = self.path_with("python")
+        old = "import sys; sys.version_info = (3, 8, 18); sys.argv = sys.argv[1:]; exec(sys.argv.pop(0))"
+        # Called as: python3 -I -c CODE FILE
+        self.write(Path(path) / "python3", f"#!/bin/sh\nexec '{Path(sys.executable).as_posix()}' -I -c '{old}' \"$3\" \"$4\"\n").chmod(0o755)
+        self.assertIn('"deny"', self.run_settings(path=path, system="Linux").stdout)
+        (Path(path) / "python").unlink()
+        self.assertEqual(self.run_settings(path=path, system="Linux").stdout, "")
+
+    def test_python_starts_only_once(self):
+        """On Windows, each start can take longer than all the rest. There, python3 is often a launcher that is slower than python."""
+        path = self.path_with("python3", "python", "py")
+        log = self.tmp / "started"
+        for name in ("python3", "python", "py"):
+            script = (Path(path) / name).read_text(encoding="utf-8")
+            self.write(Path(path) / name, script.replace("exec", f"echo {name} >> '{log.as_posix()}'\nexec")).chmod(0o755)
+        for system, first in (("Linux", "python3"), ("Windows_NT", "python")):
+            log.unlink(missing_ok=True)
+            self.assertIn('"deny"', self.run_settings(path=path, system=system).stdout)
+            self.assertEqual(log.read_text(encoding="utf-8").split(), [first], system)
+
+    def test_an_error_in_the_hook_is_shown_and_blocks_nothing(self):
+        script = self.clone / ".claude/hooks/require_guides.py"
+        self.write(script, script.read_text(encoding="utf-8").replace("def answer(event):\n", "def answer(event):\n    raise ValueError('broken')\n"))
+        out = self.run_settings()
+        self.assertEqual((out.returncode, out.stdout), (70, ""))  # only 2 blocks
+        self.assertEqual(out.stderr.count("ValueError: broken"), 1, "another Python tried it again")
+        self.assertIn("require_guides.py", out.stderr)
 
     def test_without_python_nothing_is_blocked(self):
         path = self.path_with()

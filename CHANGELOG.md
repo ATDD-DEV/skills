@@ -10,6 +10,11 @@
   `Refs: <ID>` of each commit. If your project names them differently, write that in its `CLAUDE.md`, or Claude is told to follow the
   guide: see "Where tasks live". The script also works in CI (#107).
 
+### Changed
+
+- The hook holds Claude up less, most of all on Windows. It runs before every edit and every command, and on the computer where we measured
+  it that now takes 0.15 seconds instead of 0.4.
+
 ### Fixed
 
 - The hook now also makes Claude load a guide before these commands, which it let through before (#70):
