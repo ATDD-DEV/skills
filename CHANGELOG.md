@@ -17,6 +17,8 @@
 
 - The hook holds Claude up less, most of all on Windows. It runs before every edit and every command, and on the computer where we measured
   it that now takes 0.15 seconds instead of 0.4.
+- When Claude changes a file with a script, the hook now asks for the guide right after it, before the next edit or command. Before, it
+  asked only at the commit, when the code was already written and tested (#110).
 
 ### Fixed
 

@@ -382,9 +382,11 @@ the guide may be gone then.
   or on Windows without Git Bash, nothing is ever blocked: Claude only gets a reminder at the start of a session.
 - Claude Code asks each person once whether they trust the folder. The hook runs only after that.
 - A shell command that clearly writes a file is refused like an edit: `> file`, `>> file`, `tee file` and `sed -i`.
-- Any other command is checked at the commit. The files it named count if they have changed since then, so reading a file asks for
-  nothing. A name that the hook can't work out, such as `$DIR/views.py`, counts too. A file that no command named, such as one
-  that a script made, does not.
+- Any other command, such as a script, goes ahead. If it changed a file that it named, Claude has to load the guide before its next edit
+  or command, except one that only looks, such as `cat` or `git diff`. Reading a file asks for nothing.
+- The commit checks the files that were named once more, for what couldn't be seen earlier, such as a command that still ran. A name
+  that the hook can't work out, such as `$DIR/views.py`, counts too. A file that no command named, such as one that a script made,
+  does not.
 - A commit asks only for the guides of files in the project that is committed.
 
 ### What a guide covers

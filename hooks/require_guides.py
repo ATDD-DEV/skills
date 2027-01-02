@@ -116,6 +116,8 @@ READERS = {
     *"compare-object format-table ft format-list fl convertto-json out-string out-host out-null set-location sl push-location".split(),
 }
 GIT_READERS = {"diff", "log", "show", "status", "blame", "grep", "ls-files"}
+# Where output goes to be thrown away
+NOWHERE = {"/dev/null", "$null", "NUL", "nul"}
 # PowerShell commands that hand the files they find to the next one, and the one that runs something on each
 FINDERS = {"get-childitem", "gci", "dir", "ls", "get-item", "gi"}
 EACH = {"foreach-object", "foreach", "%"}
@@ -546,8 +548,9 @@ def watch(event, command, parts):
 
     So nobody has to know which commands only read. A file counts at once when it is given to Git for the commit, or when the
     commit is in this same command, because then nothing can be compared. A name that can't be worked out counts too.
+    Returns {file: how it is now}.
     """
-    seen, guesses = {}, {}
+    seen, now, guesses = {}, {}, {}
 
     def kinds(name, root):
         return {guide for guide in guides_for(root) if covers(guide, name, root)} if root else set()
@@ -574,7 +577,7 @@ def watch(event, command, parts):
             if path:
                 root = project_of(path.parent)
                 if root and path not in seen and kinds(inside(path, root), root):
-                    seen[path] = state_of(path)
+                    seen[path] = now[path] = state_of(path)
                 if counts and path in seen:
                     seen[path] = None
             elif not reading:
@@ -609,6 +612,37 @@ def watch(event, command, parts):
     lines = [json.dumps({"path": str(p), "state": state}) for p, state in seen.items() if p not in noted or state is None]
     lines += [json.dumps({"folder": str(f), "guides": sorted(guides)}) for f, guides in guesses.items() if guides and project_of(f)]
     note(session_file(event), lines)
+    return now
+
+
+def only_looks(parts):
+    """Whether this command surely changes nothing."""
+    return all(set(targets) <= NOWHERE and (not words or reads(words)) for words, _, _, targets, *_ in parts)
+
+
+def changed_by_last(event):
+    """The guides for the files that Claude's last command named and that are different now, as {guide: project}.
+
+    A script doesn't show that it writes a file, so it isn't refused. This asks right after it, and not only at the commit.
+    """
+    need = {}
+    for line in lines_of(last_file(event)):
+        try:
+            path, state = json.loads(line)
+        except ValueError:  # another tool call is writing it: the commit still checks the file
+            continue
+        if state_of(path) != state:
+            need.update(edit_guides(Path(path)))
+    return {g: root for g, root in need.items() if skill_file(g, root)}
+
+
+def remember_last(event, states):
+    """Note how the files are before the command runs. Which guides they need is looked up only for what changed: for many it takes seconds."""
+    if states:
+        STATE.mkdir(parents=True, exist_ok=True)
+        last_file(event).write_text("\n".join(json.dumps([str(path), state]) for path, state in states.items()), encoding="utf-8")
+    else:
+        last_file(event).unlink(missing_ok=True)
 
 
 def records(event):
@@ -662,14 +696,18 @@ def edit_guides(path, only=None):
 
 
 def wanted(event):
-    """The guides this action needs, as {guide: project}."""
+    """(the guides this action needs, as {guide: project}; {file that a command names: how it is now}, or None when it changes nothing)"""
     data, need = event.get("tool_input") or {}, {}
     if event["tool_name"] in ("Bash", "PowerShell"):
         command = data.get("command", "").replace("\r\n", "\n")
         parts = list(parts_of(command, event["cwd"], event["tool_name"]))
         # Not every command shows that it writes a file, so files it names are also checked at the commit. Asking Git what
         # changed would run programs that the project's own Git settings name, before the user has approved anything.
-        watch(event, command, parts)
+        named = watch(event, command, parts)
+        if only_looks(parts):  # it can go ahead, and the command before it is still the last one that may have changed something
+            named = None
+        elif not any(words and kind_of(words) == "commit" for words, *_ in parts):  # a commit asks for its own project, below
+            need.update(changed_by_last(event))
         for words, folder, _, _, files, _ in parts:
             for path in files:
                 need.update(edit_guides(path))
@@ -680,13 +718,13 @@ def wanted(event):
             if root := project_of(folder):
                 need.update(due_at_commit(event, root) if kind == "commit" else {})
                 need.update({g: root for g in guides_of(root, root) if kind in covered_by(g, root)[1]})
-        return need
+        return need, named
     path = Path((data.get("file_path") or data.get("notebook_path") or "").replace("\\", "/"))
     # On Windows, looking at //server/x calls that server and can log in to it. The user hasn't approved the edit yet, so
     # this only looks at a share when Claude Code already runs there.
     if path.drive.startswith("\\") and path.drive.lower() != Path(event["cwd"]).drive.lower():
-        return {}
-    return edit_guides(path)
+        return {}, None
+    return {**changed_by_last(event), **edit_guides(path)}, None
 
 
 # --- what Claude has loaded ---
@@ -703,6 +741,11 @@ def record_of(event):
 def session_file(event):
     # Shared with the subagents: one of them may change the files that another commits.
     return state_file(event, "files")
+
+
+def last_file(event):
+    # Not shared: what one agent's command did is no reason to stop another.
+    return state_file(event, (event.get("agent_id") or "main") + ".last")
 
 
 def lines_of(path):
@@ -736,6 +779,7 @@ def answer(event):
     name = event.get("hook_event_name")
     if name == "SessionStart":
         record_of(event).unlink(missing_ok=True)
+        last_file(event).unlink(missing_ok=True)
         if event.get("source") != "compact":  # a compaction can drop a guide's text, but the changed files are still changed
             session_file(event).unlink(missing_ok=True)
     elif name == "UserPromptExpansion":
@@ -745,7 +789,7 @@ def answer(event):
         path = Path((data.get("file_path") or "").replace("\\", "/"))
         remember(event, data.get("skill") or (path.parent.name if path.name == "SKILL.md" else ""))
     elif name == "PreToolUse":
-        need = wanted(event)
+        need, named = wanted(event)
         have = lines_of(record_of(event)) if need else set()
         missing = {g: skill_file(g, root) for g, root in need.items() if g not in have}
         absent = [g + SUFFIX for g, path in missing.items() if path is None]
@@ -757,6 +801,8 @@ def answer(event):
                     f"This project's style guides come first. Load {' and '.join(first)} with the Skill tool, "
                     "check what you already changed against it, then do this again. Needed once per session, and again after a compaction. Without a Skill tool, read "
                     + " and ".join(str(p) for p in first.values()) + "."}}
+        if named is not None:  # the command goes ahead
+            remember_last(event, named)
         if absent:
             return {"systemMessage": f"This project asks for {', '.join(absent)}, which is not installed on this computer. Going on without it."}
     return None
